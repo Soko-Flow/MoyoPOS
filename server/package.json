@@ -1,0 +1,26 @@
+{
+  "name": "sokoflows-server",
+  "version": "1.0.0",
+  "description": "SokoFlow API server: multi-tenant POS backend for sales, payments, stock, orders, hotel billing and offline sync, with role-based access and audit logging.",
+  "keywords": [
+    "\"pos\"",
+    "\"point-of-sale\"",
+    "\"saas\"",
+    "\"multi-tenant\"",
+    "\"retail\"",
+    "\"restaurant\""
+  ],
+  "license": "ISC",
+  "author": "Balekage Gael",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "dev": "nodemon index.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
