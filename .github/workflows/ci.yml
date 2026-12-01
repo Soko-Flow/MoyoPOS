@@ -84,6 +84,8 @@ jobs:
     timeout-minutes: 10
     env:
       PORT: 3000
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sokoflow_ci
     defaults:
       run:
         working-directory: server

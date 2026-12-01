@@ -1,0 +1,51 @@
+const path = require("node:path");
+require("dotenv").config({
+  path: path.join(__dirname, "../../.env"),
+  quiet: true,
+});
+const { z } = require("zod");
+
+const schema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  PORT: z.coerce.number().int().positive().default(4000),
+  LOG_LEVEL: z
+    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+    .default("info"),
+  CORS_ORIGINS: z
+    .string()
+    .default("http://localhost:5173")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
+  DATABASE_URL: z.string().url("DATABASE_URL must be a valid URL"),
+  SENTRY_DSN: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().url().optional(),
+  ),
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+  SENTRY_RELEASE: z.string().optional(),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(15 * 60 * 1000),
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+});
+
+const result = schema.safeParse(process.env);
+
+if (!result.success) {
+  console.error("Invalid environement variables:");
+  for (const issue of result.error.issues) {
+    console.error(` - ${issue.path.join(".")}: ${issue.message}`);
+  }
+  process.exit(1);
+}
+
+module.exports = Object.freeze(result.data);
