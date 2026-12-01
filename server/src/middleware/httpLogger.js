@@ -14,7 +14,11 @@ const httpLogger = pinoHttp({
     ignore: (req) => req.url === "/health" || req.url === "/ready",
   },
   serializers: {
-    req: (req) => ({ id: req.id, method: req.method, url: req.url }),
+    req: (req) => ({
+      id: req.id,
+      method: req.method,
+      url: req.url ? req.url.split("?")[0] : undefined,
+    }),
     res: (res) => ({ statusCode: res.statusCode }),
   },
 });

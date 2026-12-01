@@ -11,12 +11,16 @@ Sentry.init({
   integrations: [Sentry.expressIntegration({ shouldHandleError: () => false })],
   beforeSend(event) {
     if (event.request) {
+      const { headers = {}, url } = event.request;
       delete event.request.cookies;
       delete event.request.data;
-      if (event.request.headers) {
-        delete event.request.headers.authorization;
-        delete event.request.headers.cookie;
-      }
+      delete event.request.query_string;
+      if (url) event.request.url = url.split("?")[0];
+      event.request.headers = {
+        "user-agent": headers["user-agent"],
+        "content-type": headers["content-type"],
+        "x-request-id": headers["x-request-id"],
+      };
     }
     return event;
   },

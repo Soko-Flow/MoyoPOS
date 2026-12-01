@@ -6,9 +6,7 @@ require("dotenv").config({
 const { z } = require("zod");
 
 const schema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
+  NODE_ENV: z.enum(["development", "test", "production"]).default("production"),
   PORT: z.coerce.number().int().positive().default(4000),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
@@ -22,7 +20,7 @@ const schema = z.object({
         .map((origin) => origin.trim())
         .filter(Boolean),
     ),
-  DATABASE_URL: z.string().url("DATABASE_URL must be a valid URL"),
+  DATABASE_URL: z.string().url("DATABASE_URL must be a valid URL").optional(),
   SENTRY_DSN: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.string().url().optional(),

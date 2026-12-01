@@ -34,7 +34,8 @@ const globalLimiter = rateLimit({
   limit: env.RATE_LIMIT_MAX,
   standardHeaders: "draft-7",
   legacyHeaders: false,
-  skip: (req) => req.path === "/health",
+  skip: (req) =>
+    (req.method === "GET" || req.method === "HEAD") && req.path === "/health",
   handler,
 });
 
