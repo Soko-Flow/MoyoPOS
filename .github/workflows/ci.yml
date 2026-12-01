@@ -14,6 +14,10 @@ concurrency:
 permissions:
   contents: read
 
+# Every step runs only if package.json exists, and every script uses
+# --if-present, so this workflow is green from day one and starts enforcing as
+# soon as you add "lint", "typecheck", "test" and "build" scripts.
+
 jobs:
   lint:
     name: Lint
@@ -55,10 +59,57 @@ jobs:
       - if: hashFiles('package.json') != ''
         run: npm run build --if-present
 
+  server-smoke:
+    name: Server smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PORT: 3000
+    defaults:
+      run:
+        working-directory: . # change to "server" if package.json lives in server/
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Start server
+        run: |
+          npm start > server.log 2>&1 &
+          echo $! > server.pid
+
+      - name: Wait for health endpoint
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS "http://localhost:$PORT/health"; then
+              echo
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Server did not become healthy"
+          cat server.log
+          exit 1
+
+      - name: Check API route
+        run: curl -fsS "http://localhost:$PORT/api"
+
+      - name: Stop server
+        if: always()
+        run: kill "$(cat server.pid)" || true
+
+  # One stable check name for the rulesets. Add or rename jobs above freely:
+  # only "CI Success" has to be required in GitHub.
   ci-success:
     name: CI Success
     if: always()
-    needs: [lint, typecheck, test, build]
+    needs: [lint, typecheck, test, build, server-smoke]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all jobs passed
