@@ -14,49 +14,68 @@ concurrency:
 permissions:
   contents: read
 
-# Every step runs only if package.json exists, and every script uses
-# --if-present, so this workflow is green from day one and starts enforcing as
-# soon as you add "lint", "typecheck", "test" and "build" scripts.
+env:
+  SERVER_DIR: server
 
 jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-node
-      - if: hashFiles('package.json') != ''
+        with:
+          working-directory: server
+      - if: hashFiles('server/package.json') != ''
         run: npm run lint --if-present
 
   typecheck:
     name: Typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-node
-      - if: hashFiles('package.json') != ''
+        with:
+          working-directory: server
+      - if: hashFiles('server/package.json') != ''
         run: npm run typecheck --if-present
 
   test:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-node
-      - if: hashFiles('package.json') != ''
+        with:
+          working-directory: server
+      - if: hashFiles('server/package.json') != ''
         run: npm test --if-present
 
   build:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-node
-      - if: hashFiles('package.json') != ''
+        with:
+          working-directory: server
+      - if: hashFiles('server/package.json') != ''
         run: npm run build --if-present
 
   server-smoke:
@@ -67,7 +86,7 @@ jobs:
       PORT: 3000
     defaults:
       run:
-        working-directory: . # change to "server" if package.json lives in server/
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
 
@@ -104,8 +123,6 @@ jobs:
         if: always()
         run: kill "$(cat server.pid)" || true
 
-  # One stable check name for the rulesets. Add or rename jobs above freely:
-  # only "CI Success" has to be required in GitHub.
   ci-success:
     name: CI Success
     if: always()

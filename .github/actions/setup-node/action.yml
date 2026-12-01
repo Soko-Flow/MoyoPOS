@@ -1,6 +1,11 @@
 name: Setup Node
 description: Install Node.js and project dependencies (skips cleanly if there is no package.json yet)
 
+inputs:
+  working-directory:
+    description: Folder that contains package.json
+    default: .
+
 runs:
   using: composite
   steps:
@@ -9,6 +14,7 @@ runs:
         node-version: 22
     - name: Install dependencies
       shell: bash
+      working-directory: ${{ inputs.working-directory }}
       run: |
         if [ -f package-lock.json ]; then
           npm ci
