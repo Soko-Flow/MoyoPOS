@@ -1,0 +1,81 @@
+name: Bug report
+description: Something is broken or behaves unexpectedly
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Auth, users and roles
+        - Sales and cash sessions
+        - Payments
+        - Catalog / stock / suppliers
+        - Orders and kitchen
+        - Customers and loyalty
+        - Reports
+        - Hotel / reservations
+        - Offline sync
+        - Subscription / billing
+        - Platform admin
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: User role affected
+      options:
+        - Admin
+        - Owner
+        - Manager
+        - Supervisor
+        - Cashier
+        - Attendant / Server
+        - Stockist
+        - Accountant
+        - Receptionist
+        - Kitchen / Bar
+        - Auditor
+        - Not role-specific
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Go to ...\n2. Click ...\n3. See error"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Blocker (cannot sell or take payments)
+        - Major (wrong data or money impact)
+        - Minor
+        - Cosmetic
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Browser / device, app version, online or offline, branch.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Do not paste passwords, tokens or customer data.

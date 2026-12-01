@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://storage.googleapis.com/coderabbit_public_assets/schema.v2.json
+language: en-US
+early_access: false
+
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  high_level_summary: true
+  poem: false
+  review_status: true
+  commit_status: true
+  fail_commit_status: false
+  collapse_walkthrough: true
+  sequence_diagrams: true
+
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "^dev$"
+      - "^main$"
+    ignore_title_keywords:
+      - "WIP"
+      - "DO NOT MERGE"
+
+  path_filters:
+    - "!**/node_modules/**"
+    - "!**/dist/**"
+    - "!**/build/**"
+    - "!**/coverage/**"
+    - "!**/package-lock.json"
+    - "!**/pnpm-lock.yaml"
+    - "!**/yarn.lock"
+
+  path_instructions:
+    - path: "**"
+      instructions: |
+        SokoFlow is a multi-tenant POS (restaurants, hotels, shops, pharmacies, salons).
+        Flag in every review:
+        - Missing role/permission checks (Admin, Owner, Manager, Supervisor, Cashier,
+          Attendant, Stockist, Accountant, Receptionist, Kitchen/Bar, Auditor).
+        - Data access that is not scoped to the company and establishment of the user
+          (cross-tenant leaks).
+        - Sensitive actions without an audit log entry: refunds, voids, discounts, price
+          changes, stock adjustments, role/permission changes, cash-session variances.
+        - Money handled with floating-point numbers, or without an explicit currency.
+        - Passwords, tokens or personal data logged or committed.
+    - path: "**/*{payment,pay,billing,subscription,mobile-money,momo}*/**"
+      instructions: |
+        Payments: require idempotency (no double charge on retry), explicit status transitions
+        (pending, confirmed, failed, refunded), refunds linked to the original transaction,
+        and never treat a digital payment as confirmed before the provider confirms it.
+    - path: "**/*{sync,offline}*/**"
+      instructions: |
+        Offline sync: operations must be idempotent and safe to retry, conflicts must be
+        detected and surfaced, and locally stored data must be protected.
+    - path: "**/*{stock,inventory,catalog}*/**"
+      instructions: |
+        Stock: every movement records product, quantity, establishment, user, date and reason;
+        sales must update stock atomically; products tied to past sales are deactivated, never deleted.
+    - path: "**/*{migration,migrations}*/**"
+      instructions: |
+        Migrations: must be safe on production data, avoid long locks, and be reversible or documented.
+    - path: ".github/**"
+      instructions: |
+        Workflows: pin trusted actions, use least-privilege permissions, never echo secrets,
+        and avoid injecting untrusted github.event values directly into shell scripts.
+
+chat:
+  auto_reply: true

@@ -1,0 +1,53 @@
+name: Feature request
+description: Propose a new feature or improvement
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / goal
+      description: What need does this solve, and for which role or business type?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: "- [ ] ...\n- [ ] ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Auth, users and roles
+        - Sales and cash sessions
+        - Payments
+        - Catalog / stock / suppliers
+        - Orders and kitchen
+        - Customers and loyalty
+        - Reports
+        - Hotel / reservations
+        - Offline sync
+        - Subscription / billing
+        - Platform admin
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: permissions
+    attributes:
+      label: Roles and permissions impact
+      description: Which roles can use it? Does it need approval or an audit log entry?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

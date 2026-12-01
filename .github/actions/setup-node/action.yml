@@ -1,0 +1,19 @@
+name: Setup Node
+description: Install Node.js and project dependencies (skips cleanly if there is no package.json yet)
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Install dependencies
+      shell: bash
+      run: |
+        if [ -f package-lock.json ]; then
+          npm ci
+        elif [ -f package.json ]; then
+          npm install
+        else
+          echo "No package.json yet, skipping install"
+        fi
