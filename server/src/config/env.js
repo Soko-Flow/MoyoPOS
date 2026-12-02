@@ -84,6 +84,12 @@ const schema = z.object({
     z.string().email().optional(),
   ),
   SMTP_FROM_NAME: z.string().trim().min(1).default("SokoFlow"),
+  AUTH_OTP_RESEND_COOLDOWN_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60),
+  AUTH_PENDING_USER_TTL_DAYS: z.coerce.number().int().positive().default(7),
 });
 
 const result = schema.safeParse(process.env);

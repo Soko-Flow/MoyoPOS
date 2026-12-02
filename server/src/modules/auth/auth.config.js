@@ -21,4 +21,6 @@ module.exports = {
   otpMaxAttempts: env.AUTH_OTP_MAX_ATTEMPTS,
   issuer: env.AUTH_TOKEN_ISSUER,
   audience: env.AUTH_TOKEN_AUDIENCE,
+  otpResendCooldownSeconds: env.AUTH_OTP_RESEND_COOLDOWN_SECONDS,
+  pendingUserTtlDays: env.AUTH_PENDING_USER_TTL_DAYS,
 };
