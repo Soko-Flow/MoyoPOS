@@ -27,4 +27,19 @@ async function disconnectPrisma() {
   database = undefined;
 }
 
-module.exports = { getPrisma, disconnectPrisma };
+async function pingDatabase() {
+  if (!env.DATABASE_URL) return "disabled";
+  try {
+    await Promise.race([
+      getPrisma().$queryRaw`SELECT 1`,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("timeout")), 1000).unref(),
+      ),
+    ]);
+    return "up";
+  } catch {
+    return "down";
+  }
+}
+
+module.exports = { getPrisma, disconnectPrisma, pingDatabase };

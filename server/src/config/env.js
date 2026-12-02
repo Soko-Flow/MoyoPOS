@@ -38,7 +38,11 @@ const schema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
-  DATABASE_URL: z.string().url("DATABASE_URL must be a valid URL").optional(),
+  REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  DATABASE_URL: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().url("DATABASE_URL must be a valid URL").optional(),
+  ),
   SENTRY_DSN: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.string().url().optional(),

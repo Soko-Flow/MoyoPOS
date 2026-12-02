@@ -1,4 +1,7 @@
+const Sentry = require("@sentry/node");
 const { getPrisma } = require("../../../lib/database");
+const { isUniqueViolation } = require("../../../lib/prismaErrors");
+const logger = require("../../../lib/logger").child({ module: "auth" });
 const { enqueue } = require("../../../queues");
 const JOB_NAMES = require("../../../queues/jobNames");
 const { createOtpChallenge } = require("../utils/otp");
@@ -10,42 +13,39 @@ const GENERIC_RESPONSE = {
     "If this email can be registered, verification instructions will be sent.",
 };
 
-function isEmailUniqueError(err) {
-  if (err?.code !== "P2002") return false;
-
-  const target = err.meta?.target;
-  return Array.isArray(target)
-    ? target.includes("email")
-    : String(target ?? "").includes("email");
-}
-
 async function createAccount({ name, email, password }) {
   const prisma = getPrisma();
-  const normalizedEmail = email.trim().toLowerCase();
-  const normalizedName = name.trim();
-
-  const existingUser = await prisma.user.findUnique({
-    where: { email: normalizedEmail },
-    select: { id: true },
-  });
-
-  if (existingUser) return GENERIC_RESPONSE;
 
   const passwordHash = await hashPassword(password);
   const challenge = createOtpChallenge();
 
+  let userId;
   try {
-    await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          name: normalizedName,
-          email: normalizedEmail,
-          passwordHash,
-          status: "PENDING_EMAIL",
-        },
-        select: { id: true },
+    userId = await prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findUnique({
+        where: { email },
+        select: { id: true, status: true },
       });
+      if (existing && existing.status !== "PENDING_EMAIL") return null;
 
+      const user = existing
+        ? await tx.user.update({
+            where: { id: existing.id },
+            data: { name, passwordHash },
+            select: { id: true },
+          })
+        : await tx.user.create({
+            data: { name, email, passwordHash, status: "PENDING_EMAIL" },
+            select: { id: true },
+          });
+
+      await tx.emailChallenge.deleteMany({
+        where: {
+          userId: user.id,
+          purpose: "EMAIL_VERIFICATION",
+          consumedAt: null,
+        },
+      });
       await tx.emailChallenge.create({
         data: {
           id: challenge.id,
@@ -55,30 +55,36 @@ async function createAccount({ name, email, password }) {
           expiresAt: challenge.expiresAt,
         },
       });
+
+      return user.id;
     });
   } catch (err) {
-    if (isEmailUniqueError(err)) return GENERIC_RESPONSE;
+    if (isUniqueViolation(err, "email")) return GENERIC_RESPONSE;
     throw err;
   }
 
-  await enqueue(
-    "email",
-    JOB_NAMES.EMAIL.SEND,
-    {
-      template: "auth-code",
-      purpose: "REGISTER",
-      to: normalizedEmail,
-      variables: {
-        name: normalizedName,
-        code: challenge.code,
-        expiresInMinutes: Math.ceil(config.otpTtlSeconds / 60),
+  if (!userId) return GENERIC_RESPONSE;
+
+  try {
+    await enqueue(
+      "email",
+      JOB_NAMES.EMAIL.SEND,
+      {
+        template: "auth-code",
+        purpose: "REGISTER",
+        to: email,
+        variables: {
+          name,
+          code: challenge.code,
+          expiresInMinutes: Math.ceil(config.otpTtlSeconds / 60),
+        },
       },
-    },
-    {
-      removeOnComplete: true,
-      removeOnFail: true,
-    },
-  );
+      { removeOnComplete: true, removeOnFail: true },
+    );
+  } catch (err) {
+    logger.error({ err, userId }, "Could not queue verification email");
+    Sentry.captureException(err);
+  }
 
   return GENERIC_RESPONSE;
 }

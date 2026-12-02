@@ -11,6 +11,7 @@ describe("GET /ready", () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.status, "ready");
+    assert.equal(res.body.checks.database, "disabled");
     assert.equal(res.body.checks.redis, "disabled");
   });
 
