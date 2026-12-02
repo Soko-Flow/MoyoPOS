@@ -4,6 +4,7 @@ const compression = require("compression");
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const env = require("../config/env");
 const { TooManyRequestsError } = require("../errors");
+const { createRateLimitStore } = require("../lib/rateLimitStore");
 
 const securityHeaders = helmet();
 
@@ -33,19 +34,23 @@ const handler = (req, res, next) => next(new TooManyRequestsError());
 const common = {
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  passOnStoreError: true,
   handler,
 };
 
 const globalLimiter = rateLimit({
   ...common,
+  store: createRateLimitStore("global"),
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   limit: env.RATE_LIMIT_MAX,
   skip: (req) =>
-    (req.method === "GET" || req.method === "HEAD") && req.path === "/health",
+    (req.method === "GET" || req.method === "HEAD") &&
+    (req.path === "/health" || req.path === "/ready"),
 });
 
 const userLimiter = rateLimit({
   ...common,
+  store: createRateLimitStore("user"),
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   limit: env.USER_RATE_LIMIT_MAX,
   keyGenerator: (req) =>
@@ -59,6 +64,7 @@ function identifierOf(req) {
 
 const authLimiter = rateLimit({
   ...common,
+  store: createRateLimitStore("auth"),
   windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
   limit: env.AUTH_RATE_LIMIT_MAX,
   skipSuccessfulRequests: true,

@@ -2,6 +2,7 @@ const app = require("./app");
 const Sentry = require("@sentry/node");
 const env = require("./src/config/env");
 const logger = require("./src/lib/logger");
+const { closeRedis } = require("./src/lib/redis");
 
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, "Server started");
@@ -20,6 +21,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
     const force = setTimeout(() => process.exit(1), 10000);
     force.unref();
     server.close(async () => {
+      await closeRedis();
       await Sentry.close(2000);
       process.exit(0);
     });

@@ -13,6 +13,7 @@ const {
 const notFound = require("./src/middleware/notFound");
 const errorHandler = require("./src/middleware/errorHandler");
 const { ForbiddenError } = require("./src/errors");
+const { pingRedis } = require("./src/lib/redis");
 
 const app = express();
 
@@ -32,6 +33,15 @@ app.get("/health", (req, res) => {
     status: "ok",
     service: "sokoflow-server",
     time: new Date().toISOString(),
+  });
+});
+
+app.get("/ready", async (req, res) => {
+  const redis = await pingRedis();
+  const ready = redis !== "down";
+  res.status(ready ? 200 : 503).json({
+    status: ready ? "ready" : "not_ready",
+    checks: { redis },
   });
 });
 
