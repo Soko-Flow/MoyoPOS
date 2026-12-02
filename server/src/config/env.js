@@ -55,6 +55,18 @@ const schema = z.object({
   R2_SECRET_ACCESS_KEY: optionalString,
   R2_BUCKET: optionalString,
   TURNSTILE_SECRET_KEY: optionalString,
+  AUTH_ACCESS_TOKEN_SECRET: optionalString,
+  AUTH_OTP_PEPPER: optionalString,
+  AUTH_ACCESS_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(600),
+  AUTH_REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  AUTH_OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  AUTH_OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  AUTH_TOKEN_ISSUER: z.string().min(1).default("sokoflow-server"),
+  AUTH_TOKEN_AUDIENCE: z.string().min(1).default("sokoflow-api"),
 });
 
 const result = schema.safeParse(process.env);
