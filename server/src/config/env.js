@@ -17,9 +17,23 @@ const schema = z.object({
     .transform((value) =>
       value
         .split(",")
-        .map((origin) => origin.trim())
+        .map((origin) => origin.trim().replace(/\/+$/, ""))
         .filter(Boolean),
     ),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(15 * 60 * 1000),
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1000),
+  USER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(600),
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(15 * 60 * 1000),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   DATABASE_URL: z.string().url("DATABASE_URL must be a valid URL").optional(),
   SENTRY_DSN: z.preprocess(
     (v) => (v === "" ? undefined : v),
@@ -27,19 +41,12 @@ const schema = z.object({
   ),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
   SENTRY_RELEASE: z.string().optional(),
-  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
-  RATE_LIMIT_WINDOW_MS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(15 * 60 * 1000),
-  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
 });
 
 const result = schema.safeParse(process.env);
 
 if (!result.success) {
-  console.error("Invalid environement variables:");
+  console.error("Invalid environment variables:");
   for (const issue of result.error.issues) {
     console.error(` - ${issue.path.join(".")}: ${issue.message}`);
   }
