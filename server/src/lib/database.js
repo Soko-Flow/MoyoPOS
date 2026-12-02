@@ -10,7 +10,7 @@ function getPrisma() {
   }
 
   const { PrismaPg } = require("@prisma/adapter-pg");
-  const { PrismaClient } = require("../generated/prisma/client.ts");
+  const { PrismaClient } = require("@prisma/client");
 
   const adapter = new PrismaPg({
     connectionString: env.DATABASE_URL,

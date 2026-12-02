@@ -67,6 +67,19 @@ const schema = z.object({
   AUTH_OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   AUTH_TOKEN_ISSUER: z.string().min(1).default("sokoflow-server"),
   AUTH_TOKEN_AUDIENCE: z.string().min(1).default("sokoflow-api"),
+  SMTP_HOST: optionalString,
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  SMTP_USER: optionalString,
+  SMTP_PASSWORD: optionalString,
+  SMTP_FROM_EMAIL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().email().optional(),
+  ),
+  SMTP_FROM_NAME: z.string().trim().min(1).default("SokoFlow"),
 });
 
 const result = schema.safeParse(process.env);
