@@ -22,6 +22,7 @@ const corsMiddleware = cors({
     "Authorization",
     "X-Request-Id",
     "Idempotency-Key",
+    "X-Turnstile-Token",
   ],
   exposedHeaders: ["X-Request-Id", "RateLimit", "RateLimit-Policy"],
   maxAge: 600,

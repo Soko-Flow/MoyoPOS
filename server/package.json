@@ -27,6 +27,8 @@
     "demo:jobs": "node scripts/enqueue-demo.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "@sentry/node": "^11.22.0",
     "bullmq": "^6.7.10",
     "compression": "^1.8.2",

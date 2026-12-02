@@ -4,6 +4,10 @@ require("dotenv").config({
   quiet: true,
 });
 const { z } = require("zod");
+const optionalString = z.preprocess(
+  (v) => (v === "" ? undefined : v),
+  z.string().min(1).optional(),
+);
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("production"),
@@ -46,6 +50,11 @@ const schema = z.object({
     z.string().url().optional(),
   ),
   QUEUE_PREFIX: z.string().min(1).default("sokoflow:bull"),
+  R2_ACCOUNT_ID: optionalString,
+  R2_ACCESS_KEY_ID: optionalString,
+  R2_SECRET_ACCESS_KEY: optionalString,
+  R2_BUCKET: optionalString,
+  TURNSTILE_SECRET_KEY: optionalString,
 });
 
 const result = schema.safeParse(process.env);
