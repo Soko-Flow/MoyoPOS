@@ -1,16 +1,184 @@
 generator client {
-    provider            = "prisma-client"
-    output              = "../src/generated/prisma"
-    moduleFormat        = "cjs"
-    importFileExtension = "ts"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = "ts"
 }
 
 datasource db {
-    provider = "postgresql"
+  provider = "postgresql"
 }
 
+// ============================= ENUMS ==========================
+enum UserStatus {
+  PENDING_EMAIL
+  ACTIVE
+  SUSPENDED
+}
+
+enum RoleType {
+  SYSTEM
+  BUSINESS
+}
+
+enum AuthProvider {
+  GOOGLE
+}
+
+enum SessionAuthMethod {
+  PASSWORD
+  GOOGLE
+  PASSKEY
+}
+
+enum MfaMethodType {
+  EMAIL_OTP
+  AUTHENTICATOR_APP
+}
+
+enum EmailChallengePurpose {
+  EMAIL_VERIFICATION
+  LOGIN_MFA
+  PASSWORD_RESET
+}
+
+// =============================== MODELS ========================
+
 model User {
-    id    String @id @default(uuid())
-    name  String
-    email String
+  id              String     @id @default(uuid())
+  name            String
+  email           String     @unique
+  passwordHash    String?
+  status          UserStatus @default(PENDING_EMAIL)
+  emailVerifiedAt DateTime?
+  roleId          String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  role            Role?            @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  oauthAccounts   OAuthAccount[]
+  mfaMethods      UserMfaMethod[]
+  emailChallenges EmailChallenge[]
+  sessions        AuthSession[]
+  passkeys        Passkey[]
+  recoveryCodes   RecoveryCode[]
+
+  @@index([status])
+}
+
+model Role {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  name      String
+  type      RoleType
+  isBuiltIn Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  users User[]
+}
+
+model OAuthAccount {
+  id                String       @id @default(uuid())
+  userId            String
+  provider          AuthProvider
+  providerAccountId String
+  createdAt         DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model UserMfaMethod {
+  id               String        @id @default(uuid())
+  userId           String
+  type             MfaMethodType
+  secretCiphertext String?
+  verifiedAt       DateTime?
+  disabledAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+}
+
+model EmailChallenge {
+  id         String                @id @default(uuid())
+  userId     String
+  purpose    EmailChallengePurpose
+  verifier   String                @unique
+  attempts   Int                   @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime              @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+}
+
+model RecoveryCode {
+  id        String    @id @default(uuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+}
+
+model AuthSession {
+  id            String            @id @default(uuid())
+  userId        String
+  authMethod    SessionAuthMethod
+  deviceName    String?
+  ipAddress     String?
+  userAgent     String?
+  mfaVerifiedAt DateTime?
+  lastSeenAt    DateTime          @default(now())
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  createdAt     DateTime          @default(now())
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid())
+  sessionId  String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  session AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, expiresAt])
+}
+
+model Passkey {
+  id           String    @id @default(uuid())
+  userId       String
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  deviceName   String?
+  backedUp     Boolean   @default(false)
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
