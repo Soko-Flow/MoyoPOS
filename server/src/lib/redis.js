@@ -3,29 +3,36 @@ const env = require("../config/env");
 const logger = require("./logger").child({ module: "redis" });
 
 let client = null;
-let lastErrorLog = 0;
 
-function getRedis() {
+function createClient(name, options = {}) {
   if (!env.REDIS_URL) return null;
-  if (client) return client;
 
-  client = new Redis(env.REDIS_URL, {
-    connectionName: "sokoflow-server",
+  const log = logger.child({ connection: name });
+  let lastErrorLog = 0;
+
+  const redis = new Redis(env.REDIS_URL, {
+    connectionName: `sokoflow-${name}`,
     connectTimeout: 5000,
-    maxRetriesPerRequest: 2,
     retryStrategy: (times) => Math.min(times * 200, 2000),
+    ...options,
   });
 
-  client.on("ready", () => logger.info("Redis ready"));
-  client.on("close", () => logger.warn("Redis connection closed"));
-  client.on("error", (err) => {
+  redis.on("ready", () => log.info("Redis ready"));
+  redis.on("close", () => log.warn("Redis connection closed"));
+  redis.on("error", (err) => {
     const now = Date.now();
     if (now - lastErrorLog > 10_000) {
       lastErrorLog = now;
-      logger.error({ err }, "Redis error");
+      log.error({ err }, "Redis error");
     }
   });
 
+  return redis;
+}
+
+function getRedis() {
+  if (!env.REDIS_URL) return null;
+  if (!client) client = createClient("server", { maxRetriesPerRequest: 2 });
   return client;
 }
 
@@ -56,4 +63,4 @@ async function closeRedis() {
   }
 }
 
-module.exports = { getRedis, pingRedis, closeRedis };
+module.exports = { createClient, getRedis, pingRedis, closeRedis };

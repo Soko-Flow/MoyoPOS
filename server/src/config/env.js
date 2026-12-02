@@ -45,6 +45,7 @@ const schema = z.object({
     (v) => (v === "" ? undefined : v),
     z.string().url().optional(),
   ),
+  QUEUE_PREFIX: z.string().min(1).default("sokoflow:bull"),
 });
 
 const result = schema.safeParse(process.env);
