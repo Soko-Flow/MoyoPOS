@@ -32,6 +32,8 @@ jobs:
           working-directory: server
       - if: hashFiles('server/package.json') != ''
         run: npm run lint --if-present
+      - if: hashFiles('server/package.json') != ''
+        run: npm run format:check --if-present
 
   typecheck:
     name: Typecheck
@@ -119,7 +121,7 @@ jobs:
           exit 1
 
       - name: Check API route
-        run: curl -fsS "http://localhost:$PORT/api"
+        run: curl -fsS "http://localhost:$PORT/api/v1"
 
       - name: Stop server
         if: always()

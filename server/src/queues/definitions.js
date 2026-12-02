@@ -1,0 +1,36 @@
+const DAY = 24 * 60 * 60;
+
+const QUEUES = {
+  email: {
+    name: "email",
+    concurrency: 5,
+    jobOptions: {
+      attempts: 5,
+      backoff: { type: "exponential", delay: 2000 },
+      removeOnComplete: { age: DAY, count: 1000 },
+      removeOnFail: { age: 7 * DAY },
+    },
+  },
+  reports: {
+    name: "reports",
+    concurrency: 2,
+    jobOptions: {
+      attempts: 2,
+      backoff: { type: "fixed", delay: 5000 },
+      removeOnComplete: { age: DAY, count: 500 },
+      removeOnFail: { age: 7 * DAY },
+    },
+  },
+  maintenance: {
+    name: "maintenance",
+    concurrency: 1,
+    jobOptions: {
+      attempts: 3,
+      backoff: { type: "exponential", delay: 10_000 },
+      removeOnComplete: { age: DAY, count: 100 },
+      removeOnFail: { age: 7 * DAY },
+    },
+  },
+};
+
+module.exports = { QUEUES };

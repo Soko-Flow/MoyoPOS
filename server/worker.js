@@ -1,0 +1,39 @@
+require("./instrument");
+
+const Sentry = require("@sentry/node");
+const logger = require("./src/lib/logger");
+const { startWorkers, stopWorkers } = require("./src/workers");
+const { registerSchedules } = require("./src/workers/schedules");
+const { closeQueues } = require("./src/queues");
+const { closeRedis } = require("./src/lib/redis");
+const { QUEUES } = require("./src/queues/definitions");
+
+async function main() {
+  const handle = startWorkers();
+  await registerSchedules();
+  logger.info({ queues: Object.keys(QUEUES) }, "Workers started");
+
+  const fatal = (message) => (err) => {
+    logger.fatal({ err }, message);
+    Sentry.flush(2000).finally(() => process.exit(1));
+  };
+  process.on("unhandledRejection", fatal("Unhandled promise rejection"));
+  process.on("uncaughtException", fatal("Uncaught exception"));
+
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, async () => {
+      logger.info({ signal }, "Shutting down workers");
+      setTimeout(() => process.exit(1), 30_000).unref();
+      await stopWorkers(handle);
+      await closeQueues();
+      await closeRedis();
+      await Sentry.close(2000);
+      process.exit(0);
+    });
+  }
+}
+
+main().catch((err) => {
+  logger.fatal({ err }, "Worker failed to start");
+  Sentry.flush(2000).finally(() => process.exit(1));
+});
