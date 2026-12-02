@@ -1,5 +1,4 @@
 const pinoHttp = require("pino-http");
-const { randomUUID } = require("node:crypto");
 const logger = require("../lib/logger");
 
 const httpLogger = pinoHttp({
