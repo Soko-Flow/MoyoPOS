@@ -45,6 +45,23 @@ exports.login = z.object({
     .strict(),
 });
 
+exports.forgotPassword = z.object({
+  body: z.object({ email }).strict(),
+});
+
+exports.resetPassword = z.object({
+  body: z.object({ email, code: otpCode, newPassword: password }).strict(),
+});
+
+exports.changePassword = z.object({
+  body: z
+    .object({
+      currentPassword: z.string().min(1).max(128),
+      newPassword: password,
+    })
+    .strict(),
+});
+
 exports.refresh = z.object({ body: z.object({ refreshToken }).strict() });
 exports.logout = z.object({ body: z.object({ refreshToken }).strict() });
 exports.sessionParams = idParams;

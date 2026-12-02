@@ -4,11 +4,12 @@ const requireTurnstile = require("../../../middleware/turnstile");
 const {
   authLimiter,
   registerLimiter,
+  userLimiter,
+  passwordChangeLimiter,
 } = require("../../../middleware/security");
 const schema = require("../auth.schema");
 const controller = require("../controllers/auth.controller");
 const authenticate = require("../../../middleware/authenticate");
-const { userLimiter } = require("../../../middleware/security");
 
 const router = Router();
 
@@ -53,6 +54,27 @@ router.delete(
   userLimiter,
   validate(schema.sessionParams),
   controller.revokeSession,
+);
+
+router.post(
+  "/forgot-password",
+  registerLimiter,
+  requireTurnstile,
+  validate(schema.forgotPassword),
+  controller.forgotPassword,
+);
+router.post(
+  "/reset-password",
+  authLimiter,
+  validate(schema.resetPassword),
+  controller.resetPassword,
+);
+router.post(
+  "/change-password",
+  authenticate,
+  passwordChangeLimiter,
+  validate(schema.changePassword),
+  controller.changePassword,
 );
 
 module.exports = router;

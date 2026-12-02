@@ -1,6 +1,7 @@
 const authService = require("../services/auth.service");
 const { ok, accepted, noContent } = require("../../../utils/response");
 const sessionService = require("../services/session.service");
+const passwordService = require("../services/password.service");
 
 const clientContext = (req) => ({
   ip: req.ip,
@@ -66,4 +67,23 @@ exports.revokeOtherSessions = async (req, res) =>
   ok(
     res,
     await sessionService.revokeOtherSessions(req.user.id, req.user.sessionId),
+  );
+
+exports.forgotPassword = async (req, res) =>
+  accepted(res, await passwordService.requestPasswordReset(req.valid.body));
+
+exports.resetPassword = async (req, res) =>
+  ok(
+    res,
+    await passwordService.resetPassword(req.valid.body, clientContext(req)),
+  );
+
+exports.changePassword = async (req, res) =>
+  ok(
+    res,
+    await passwordService.changePassword(
+      req.valid.body,
+      req.user,
+      clientContext(req),
+    ),
   );

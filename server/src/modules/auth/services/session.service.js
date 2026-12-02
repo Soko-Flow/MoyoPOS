@@ -347,7 +347,7 @@ async function logout({ refreshToken }) {
 }
 
 async function getMe(userId) {
-  return getPrisma().user.findUnique({
+  const user = await getPrisma().user.findUnique({
     where: { id: userId },
     select: {
       id: true,
@@ -357,6 +357,8 @@ async function getMe(userId) {
       createdAt: true,
     },
   });
+  if (!user) throw new NotFoundError("User not found");
+  return user;
 }
 
 async function listSessions(userId, currentSessionId) {
@@ -410,4 +412,7 @@ module.exports = {
   listSessions,
   revokeSession,
   revokeOtherSessions,
+  revokeSessions,
+  formatTime,
+  formatLocation,
 };
