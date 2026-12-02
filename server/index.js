@@ -5,6 +5,7 @@ const logger = require("./src/lib/logger");
 const { closeRedis } = require("./src/lib/redis");
 const { closeQueues } = require("./src/queues");
 const { disconnectPrisma } = require("./src/lib/database");
+require("./src/lib/geoip").loadGeoip();
 
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, "Server started");

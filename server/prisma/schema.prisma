@@ -7,6 +7,7 @@ datasource db {
 }
 
 // ============================= ENUMS ==========================
+
 enum UserStatus {
   PENDING_EMAIL
   ACTIVE
@@ -59,8 +60,11 @@ model User {
   sessions        AuthSession[]
   passkeys        Passkey[]
   recoveryCodes   RecoveryCode[]
+  devices         UserDevice[]
 
-  @@index([status])
+  @@index([status, updatedAt])
+  @@index([roleId])
+  @@map("users")
 }
 
 model Role {
@@ -72,6 +76,8 @@ model Role {
   createdAt DateTime @default(now())
 
   users User[]
+
+  @@map("roles")
 }
 
 model OAuthAccount {
@@ -85,6 +91,7 @@ model OAuthAccount {
 
   @@unique([provider, providerAccountId])
   @@index([userId])
+  @@map("oauth_accounts")
 }
 
 model UserMfaMethod {
@@ -100,6 +107,7 @@ model UserMfaMethod {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, type])
+  @@map("user_mfa_methods")
 }
 
 model EmailChallenge {
@@ -115,6 +123,8 @@ model EmailChallenge {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose, expiresAt])
+  @@index([expiresAt])
+  @@map("email_challenges")
 }
 
 model RecoveryCode {
@@ -127,6 +137,7 @@ model RecoveryCode {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, usedAt])
+  @@map("recovery_codes")
 }
 
 model AuthSession {
@@ -134,19 +145,27 @@ model AuthSession {
   userId        String
   authMethod    SessionAuthMethod
   deviceName    String?
+  deviceId      String?
   ipAddress     String?
   userAgent     String?
+  country       String?
+  city          String?
   mfaVerifiedAt DateTime?
   lastSeenAt    DateTime          @default(now())
   expiresAt     DateTime
   revokedAt     DateTime?
+  revokeReason  String?
   createdAt     DateTime          @default(now())
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   refreshTokens RefreshToken[]
+  device        UserDevice?    @relation(fields: [deviceId], references: [id], onDelete: SetNull)
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
+  @@index([revokedAt])
+  @@index([deviceId])
+  @@map("auth_sessions")
 }
 
 model RefreshToken {
@@ -161,6 +180,8 @@ model RefreshToken {
   session AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([sessionId, expiresAt])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 model Passkey {
@@ -178,4 +199,22 @@ model Passkey {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@map("passkeys")
+}
+
+model UserDevice {
+  id           String   @id @default(uuid())
+  userId       String
+  deviceIdHash String
+  name         String
+  platform     String
+  appVersion   String?
+  firstSeenAt  DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions AuthSession[]
+
+  @@unique([userId, deviceIdHash])
+  @@map("user_devices")
 }

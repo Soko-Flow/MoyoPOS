@@ -7,6 +7,8 @@ const {
 } = require("../../../middleware/security");
 const schema = require("../auth.schema");
 const controller = require("../controllers/auth.controller");
+const authenticate = require("../../../middleware/authenticate");
+const { userLimiter } = require("../../../middleware/security");
 
 const router = Router();
 
@@ -31,6 +33,26 @@ router.post(
   authLimiter,
   validate(schema.verifyEmail),
   controller.verifyEmail,
+);
+
+router.post("/login", authLimiter, validate(schema.login), controller.login);
+router.post("/refresh", validate(schema.refresh), controller.refresh);
+router.post("/logout", validate(schema.logout), controller.logout);
+
+router.get("/me", authenticate, userLimiter, controller.me);
+router.get("/sessions", authenticate, userLimiter, controller.listSessions);
+router.delete(
+  "/sessions",
+  authenticate,
+  userLimiter,
+  controller.revokeOtherSessions,
+);
+router.delete(
+  "/sessions/:id",
+  authenticate,
+  userLimiter,
+  validate(schema.sessionParams),
+  controller.revokeSession,
 );
 
 module.exports = router;

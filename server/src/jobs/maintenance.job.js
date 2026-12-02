@@ -35,6 +35,9 @@ async function cleanupExpiredTokens(job) {
   const sessions = await prisma.authSession.deleteMany({
     where: { expiresAt: { lt: dayAgo } },
   });
+  const revokedSessions = await prisma.authSession.deleteMany({
+    where: { revokedAt: { lt: new Date(now.getTime() - 30 * DAY_MS) } },
+  });
   await job.updateProgress(100);
 
   const removed = {
@@ -42,6 +45,7 @@ async function cleanupExpiredTokens(job) {
     pendingUsers: pendingUsers.count,
     refreshTokens: refreshTokens.count,
     sessions: sessions.count,
+    revokedSessions: revokedSessions.count,
   };
   logger.info({ jobId: job.id, ...removed }, "Expired auth data cleaned");
   return { removed };

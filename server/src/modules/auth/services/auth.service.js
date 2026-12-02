@@ -15,11 +15,11 @@ const REGISTER_RESPONSE = {
   message:
     "If this email can be registered, verification instructions will be sent.",
 };
+
 const RESEND_RESPONSE = {
   message:
     "If this email is waiting for verification, a new code will be sent.",
 };
-const VERIFIED_RESPONSE = { message: "Email verified. You can now sign in." };
 
 const invalidCode = () =>
   new AppError("Invalid or expired code", {
@@ -145,7 +145,7 @@ async function verifyEmail({ email, code }) {
 
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, status: true },
+    select: { id: true, name: true, email: true, status: true },
   });
   if (!user || user.status !== "PENDING_EMAIL") throw invalidCode();
 
@@ -161,8 +161,6 @@ async function verifyEmail({ email, code }) {
   });
   if (!challenge) throw invalidCode();
 
-  // Count the attempt before checking the code. Doing it in one conditional
-  // update means parallel guesses can't get past the limit.
   const counted = await prisma.emailChallenge.updateMany({
     where: {
       id: challenge.id,
@@ -190,7 +188,7 @@ async function verifyEmail({ email, code }) {
     if (activated.count === 0) throw invalidCode();
   });
 
-  return VERIFIED_RESPONSE;
+  return { id: user.id, name: user.name, email: user.email };
 }
 
 module.exports = { createAccount, resendVerificationCode, verifyEmail };

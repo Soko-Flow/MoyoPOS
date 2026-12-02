@@ -90,6 +90,10 @@ const schema = z.object({
     .positive()
     .default(60),
   AUTH_PENDING_USER_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  AUTH_SESSION_MAX_DAYS: z.coerce.number().int().positive().default(90),
+  AUTH_MAX_SESSIONS: z.coerce.number().int().positive().default(10),
+  GEOIP_DB_PATH: optionalString,
+  APP_TIMEZONE: z.string().min(1).default("Africa/Kigali"),
 });
 
 const result = schema.safeParse(process.env);

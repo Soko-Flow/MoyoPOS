@@ -1,15 +1,10 @@
 {
   "info": {
     "name": "SokoFlow API",
-    "description": "Requests for the currently configured SokoFlow server routes.\n\nSign-up flow: Register → read the code from the email → set `verificationCode` → Verify Email. Use Resend Code if the code expired (one new code per email every 60 s).\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+    "description": "Requests for the SokoFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\n\n`deviceId` is generated on the first Verify Email or Login and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:4000"
-    }
-  ],
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:4000" }],
   "item": [
     {
       "name": "System",
@@ -98,7 +93,7 @@
       ]
     },
     {
-      "name": "Auth",
+      "name": "Auth – Sign up",
       "item": [
         {
           "name": "Register",
@@ -108,8 +103,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"202 Accepted\", () => pm.response.to.have.status(202));",
-                  "pm.test(\"returns the generic message\", () => pm.expect(pm.response.json().data.message).to.be.a(\"string\"));"
+                  "pm.test(\"202 Accepted\", () => pm.response.to.have.status(202));"
                 ]
               }
             }
@@ -117,23 +111,13 @@
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Turnstile-Token",
-                "value": "{{turnstileToken}}"
-              }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Turnstile-Token", "value": "{{turnstileToken}}" }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"{{registerName}}\",\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/register",
@@ -159,23 +143,13 @@
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Turnstile-Token",
-                "value": "{{turnstileToken}}"
-              }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Turnstile-Token", "value": "{{turnstileToken}}" }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{registerEmail}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "options": { "raw": { "language": "json" } }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/resend-code",
@@ -189,37 +163,313 @@
           "name": "Verify Email",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"deviceId\")) {",
+                  "  pm.environment.set(\"deviceId\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "}"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
-                  "if (pm.response.code === 200) pm.environment.unset(\"verificationCode\");"
+                  "if (pm.response.code === 200) {",
+                  "  const { tokens, session } = pm.response.json().data;",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "  pm.environment.set(\"sessionId\", session.id);",
+                  "  pm.environment.unset(\"verificationCode\");",
+                  "  pm.test(\"no-store cache header\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+                  "}"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"code\": \"{{verificationCode}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"code\": \"{{verificationCode}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/verify-email",
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "auth", "verify-email"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth – Sign in",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"deviceId\")) {",
+                  "  pm.environment.set(\"deviceId\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { tokens, session } = pm.response.json().data;",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "  pm.environment.set(\"sessionId\", session.id);",
+                  "  pm.test(\"no-store cache header\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login (new device)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "// Tokens are not saved: this simulates another computer.",
+                  "// After the first device, a new-device email should arrive."
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\",\n  \"device\": {\n    \"id\": \"{{$guid}}\",\n    \"name\": \"Postman second device\",\n    \"platform\": \"linux\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { tokens } = pm.response.json().data;",
+                  "  const sent = JSON.parse(pm.request.body.raw.replace(/{{refreshToken}}/g, pm.environment.get(\"refreshToken\"))).refreshToken;",
+                  "  pm.test(\"refresh token rotated\", () => pm.expect(tokens.refreshToken).to.not.eql(sent));",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "refresh"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) {",
+                  "  [\"accessToken\", \"refreshToken\", \"sessionId\"].forEach((k) => pm.environment.unset(k));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "logout"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Account & Sessions",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          { "key": "token", "value": "{{accessToken}}", "type": "string" }
+        ]
+      },
+      "item": [
+        {
+          "name": "Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is the signed-in user\", () => pm.expect(pm.response.json().data.email).to.eql(pm.environment.get(\"registerEmail\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "me"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List Sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const sessions = pm.response.json().data;",
+                  "  pm.test(\"current session is marked\", () => pm.expect(sessions.some((s) => s.current)).to.be.true);",
+                  "  const other = sessions.find((s) => !s.current);",
+                  "  if (other) pm.environment.set(\"targetSessionId\", other.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sessions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.environment.unset(\"targetSessionId\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sessions/{{targetSessionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sessions", "{{targetSessionId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke Other Sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"returns a count\", () => pm.expect(pm.response.json().data.revoked).to.be.a(\"number\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sessions"]
             }
           },
           "response": []

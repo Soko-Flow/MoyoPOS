@@ -1,5 +1,13 @@
 const authService = require("../services/auth.service");
-const { ok, accepted } = require("../../../utils/response");
+const { ok, accepted, noContent } = require("../../../utils/response");
+const sessionService = require("../services/session.service");
+
+const clientContext = (req) => ({
+  ip: req.ip,
+  userAgent: req.get("user-agent")?.slice(0, 512),
+});
+
+const noStore = (res) => res.set("Cache-Control", "no-store");
 
 exports.register = async (req, res) => {
   const result = await authService.createAccount(req.valid.body);
@@ -12,6 +20,50 @@ exports.resendCode = async (req, res) => {
 };
 
 exports.verifyEmail = async (req, res) => {
-  const result = await authService.verifyEmail(req.valid.body);
+  const { email, code, device } = req.valid.body;
+  const user = await authService.verifyEmail({ email, code });
+  const result = await sessionService.startSession(
+    user,
+    device,
+    clientContext(req),
+  );
+  noStore(res);
   return ok(res, result);
 };
+
+exports.login = async (req, res) => {
+  const result = await sessionService.login(req.valid.body, clientContext(req));
+  noStore(res);
+  return ok(res, result);
+};
+
+exports.refresh = async (req, res) => {
+  const result = await sessionService.refresh(
+    req.valid.body,
+    clientContext(req),
+  );
+  noStore(res);
+  return ok(res, result);
+};
+
+exports.logout = async (req, res) => {
+  await sessionService.logout(req.valid.body);
+  return noContent(res);
+};
+
+exports.me = async (req, res) =>
+  ok(res, await sessionService.getMe(req.user.id));
+
+exports.listSessions = async (req, res) =>
+  ok(res, await sessionService.listSessions(req.user.id, req.user.sessionId));
+
+exports.revokeSession = async (req, res) => {
+  await sessionService.revokeSession(req.user.id, req.valid.params.id);
+  return noContent(res);
+};
+
+exports.revokeOtherSessions = async (req, res) =>
+  ok(
+    res,
+    await sessionService.revokeOtherSessions(req.user.id, req.user.sessionId),
+  );

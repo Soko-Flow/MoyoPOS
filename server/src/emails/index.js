@@ -1,8 +1,10 @@
 const { UnrecoverableError } = require("bullmq");
 const renderAuthCodeEmail = require("./templates/auth-code");
+const renderNewDeviceEmail = require("./templates/new-device");
 
 const templates = {
   "auth-code": renderAuthCodeEmail,
+  "new-device": renderNewDeviceEmail,
 };
 
 function renderEmail(payload) {

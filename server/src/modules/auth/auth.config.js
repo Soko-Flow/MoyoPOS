@@ -23,4 +23,6 @@ module.exports = {
   audience: env.AUTH_TOKEN_AUDIENCE,
   otpResendCooldownSeconds: env.AUTH_OTP_RESEND_COOLDOWN_SECONDS,
   pendingUserTtlDays: env.AUTH_PENDING_USER_TTL_DAYS,
+  sessionMaxDays: env.AUTH_SESSION_MAX_DAYS,
+  maxSessions: env.AUTH_MAX_SESSIONS,
 };
