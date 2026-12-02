@@ -7,6 +7,7 @@ const { registerSchedules } = require("./src/workers/schedules");
 const { closeQueues } = require("./src/queues");
 const { closeRedis } = require("./src/lib/redis");
 const { QUEUES } = require("./src/queues/definitions");
+const { disconnectPrisma } = require("./src/lib/database");
 
 async function main() {
   const handle = startWorkers();
@@ -24,8 +25,8 @@ async function main() {
     process.on(signal, async () => {
       logger.info({ signal }, "Shutting down workers");
       setTimeout(() => process.exit(1), 30_000).unref();
-      await stopWorkers(handle);
       await closeQueues();
+      await disconnectPrisma();
       await closeRedis();
       await Sentry.close(2000);
       process.exit(0);
