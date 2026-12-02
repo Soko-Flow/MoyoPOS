@@ -26,8 +26,10 @@
       "Bash(git merge *)",
       "Bash(npm install *)",
       "Bash(npm i *)",
+      "Bash(npm ci *)",
       "Bash(npm run lint:fix *)",
       "Bash(npm run format *)",
+      "Bash(npm run prisma:*)",
       "Bash(npx prisma *)"
     ]
   }

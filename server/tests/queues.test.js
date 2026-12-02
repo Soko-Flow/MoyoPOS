@@ -2,9 +2,27 @@ require("./helpers/setup");
 const hasRedis = Boolean(process.env.TEST_REDIS_URL);
 process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? "";
 process.env.QUEUE_PREFIX = `sokoflow:test:${process.pid}-${Date.now()}`;
+process.env.SMTP_HOST = "smtp.test.local";
+process.env.SMTP_FROM_EMAIL = "no-reply@sokoflow.test";
+process.env.SMTP_USER = "";
+process.env.SMTP_PASSWORD = "";
 
-const { describe, it, before, after } = require("node:test");
+const { describe, it, before, after, mock } = require("node:test");
 const assert = require("node:assert/strict");
+const nodemailer = require("nodemailer");
+
+// The workers run in this process, so stub SMTP before the mailer creates a transport.
+mock.method(nodemailer, "createTransport", () => ({
+  sendMail: (message) =>
+    Promise.resolve({
+      accepted: [message.to],
+      rejected: [],
+      messageId: "<test@sokoflow>",
+    }),
+  verify: () => Promise.resolve(true),
+  close: () => {},
+}));
+
 const { QueueEvents } = require("bullmq");
 const { createClient, closeRedis } = require("../src/lib/redis");
 const { QUEUES } = require("../src/queues/definitions");
@@ -15,7 +33,12 @@ const JOB_NAMES = require("../src/queues/jobNames");
 after(() => closeRedis());
 
 describe("queues integration", { skip: !hasRedis }, () => {
-  const validEmail = { template: "verify-email", to: "cashier@shop.com" };
+  const validEmail = {
+    template: "auth-code",
+    purpose: "REGISTER",
+    to: "cashier@shop.com",
+    variables: { name: "Cashier", code: "123456", expiresInMinutes: 5 },
+  };
   let handle;
   let events;
   let eventsConnection;
@@ -57,11 +80,12 @@ describe("queues integration", { skip: !hasRedis }, () => {
   });
 
   it("ignores a duplicate job id", async () => {
+    const jobId = `dup-${Date.now()}`;
     const a = await enqueue("email", JOB_NAMES.EMAIL.SEND, validEmail, {
-      jobId: "dup-1",
+      jobId,
     });
     const b = await enqueue("email", JOB_NAMES.EMAIL.SEND, validEmail, {
-      jobId: "dup-1",
+      jobId,
     });
     assert.equal(a.id, b.id);
   });

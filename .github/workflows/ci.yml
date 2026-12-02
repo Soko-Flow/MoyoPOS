@@ -54,6 +54,35 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sokoflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Used by the Prisma CLI (prisma7.config.cjs).
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sokoflow_test
+      # Turn on the database and Redis integration suites.
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sokoflow_test
+      TEST_REDIS_URL: redis://localhost:6379
     defaults:
       run:
         working-directory: server
@@ -62,8 +91,12 @@ jobs:
       - uses: ./.github/actions/setup-node
         with:
           working-directory: server
-      - if: hashFiles('server/package.json') != ''
-        run: npm test --if-present
+      - name: Generate Prisma client
+        run: npm run prisma:generate
+      - name: Apply migrations
+        run: npm run prisma:deploy
+      - name: Run tests
+        run: npm test
 
   build:
     name: Build
@@ -87,20 +120,14 @@ jobs:
     env:
       PORT: 3000
       NODE_ENV: test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sokoflow_ci
     defaults:
       run:
         working-directory: server
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-node
         with:
-          node-version: 22
-
-      - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          working-directory: server
 
       - name: Start server
         run: |

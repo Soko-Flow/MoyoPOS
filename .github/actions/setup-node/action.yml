@@ -3,7 +3,7 @@ description: Install Node.js and project dependencies (skips cleanly if there is
 
 inputs:
   working-directory:
-    description: Folder that contains package.json
+    description: Folder that contains package.json and .nvmrc
     default: .
 
 runs:
@@ -11,7 +11,9 @@ runs:
   steps:
     - uses: actions/setup-node@v4
       with:
-        node-version: 22
+        node-version-file: ${{ inputs.working-directory }}/.nvmrc
+        cache: npm
+        cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
     - name: Install dependencies
       shell: bash
       working-directory: ${{ inputs.working-directory }}
