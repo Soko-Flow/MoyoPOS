@@ -20,8 +20,9 @@ const APP_URL = `app://${APP_HOST}/`;
 const API_URL = process.env.SOKOFLOW_API_URL || "http://localhost:4000";
 const OUT_DIR = path.join(__dirname, "..", "out");
 
-// Next's static export puts its page data in inline <script> tags, so scripts need
-// 'unsafe-inline'. Remote scripts are still blocked, and the only network origin is the API.
+const APP_ID = "com.sokoflows.app";
+const DEV_ICON = path.join(__dirname, "..", "build", "icon.ico");
+
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -35,13 +36,14 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-// Must run before the app is ready.
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "app",
     privileges: { standard: true, secure: true, supportFetchAPI: true },
   },
 ]);
+
+app.setAppUserModelId(APP_ID);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -117,6 +119,8 @@ function createWindow(): void {
     height: 800,
     minWidth: 960,
     minHeight: 600,
+    title: "SokoFlow",
+    ...(app.isPackaged ? {} : { icon: DEV_ICON }),
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -147,7 +151,7 @@ function createWindow(): void {
     win = null;
   });
 
-  void win.loadURL(isDev ? DEV_URL : APP_URL);
+  void win.loadURL(isDev ? `${DEV_URL}/app/` : `${APP_URL}app/`);
   if (isDev) win.webContents.openDevTools({ mode: "detach" });
 }
 
