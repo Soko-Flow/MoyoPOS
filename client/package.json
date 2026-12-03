@@ -1,0 +1,35 @@
+{
+  "name": "client",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "electron:compile": "tsc -p electron",
+    "electron:dev": "npm run electron:compile && wait-on http://localhost:3000 && electron . --dev",
+    "dev:electron": "concurrently -k -n next,electron \"next dev\" \"npm:electron:dev\"",
+    "build:electron": "next build && npm run electron:compile",
+    "start:electron": "electron ."
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "concurrently": "^10.1.0",
+    "electron": "^45.6.0",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "wait-on": "^9.5.1"
+  }
+}
