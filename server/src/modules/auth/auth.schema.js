@@ -65,3 +65,25 @@ exports.changePassword = z.object({
 exports.refresh = z.object({ body: z.object({ refreshToken }).strict() });
 exports.logout = z.object({ body: z.object({ refreshToken }).strict() });
 exports.sessionParams = idParams;
+
+const codeVerifier = z
+  .string()
+  .regex(/^[A-Za-z0-9\-._~]{43,128}$/, "Invalid code verifier");
+
+const loopbackRedirect = z
+  .string()
+  .regex(
+    /^http:\/\/127\.0\.0\.1:\d{1,5}(\/[\w\-./]*)?$/,
+    "Invalid redirect URI",
+  );
+
+exports.google = z.object({
+  body: z
+    .object({
+      code: z.string().min(10).max(2048),
+      codeVerifier,
+      redirectUri: loopbackRedirect,
+      device,
+    })
+    .strict(),
+});

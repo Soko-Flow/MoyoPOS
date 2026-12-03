@@ -52,7 +52,12 @@ const formatTime = (date) =>
 const formatLocation = ({ city, country }) =>
   [city, country].filter(Boolean).join(", ") || null;
 
-async function startSession(user, device, { ip, userAgent }) {
+async function startSession(
+  user,
+  device,
+  { ip, userAgent },
+  authMethod = "PASSWORD",
+) {
   const prisma = getPrisma();
   const now = new Date();
   const location = lookupIp(ip);
@@ -94,7 +99,7 @@ async function startSession(user, device, { ip, userAgent }) {
         data: {
           userId: user.id,
           deviceId,
-          authMethod: "PASSWORD",
+          authMethod,
           deviceName: device.name,
           ipAddress: ip ?? null,
           userAgent: userAgent ?? null,

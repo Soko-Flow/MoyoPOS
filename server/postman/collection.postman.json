@@ -426,6 +426,139 @@
       ]
     },
     {
+      "name": "Auth – Google",
+      "description": "Requests for the SokoFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\nGoogle: Google – Start → sign in in a browser → paste the redirect URL into `googleCode` → Google Sign-In. Creates the account on first use, or links it to an existing account with the same email.\n\n`deviceId` is generated on the first Verify Email, Login or Google Sign-In and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+      "item": [
+        {
+          "name": "Google – Start",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const CryptoJS = require(\"crypto-js\");",
+                  "const b64url = (wa) => CryptoJS.enc.Base64.stringify(wa).replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\");",
+                  "",
+                  "const clientId = pm.environment.get(\"googleClientId\");",
+                  "if (!clientId) throw new Error(\"Set googleClientId in the environment first\");",
+                  "",
+                  "const verifier = b64url(CryptoJS.lib.WordArray.random(32));",
+                  "const challenge = b64url(CryptoJS.SHA256(verifier));",
+                  "",
+                  "const params = {",
+                  "  client_id: clientId,",
+                  "  redirect_uri: pm.environment.get(\"googleRedirectUri\"),",
+                  "  response_type: \"code\",",
+                  "  scope: \"openid email profile\",",
+                  "  code_challenge: challenge,",
+                  "  code_challenge_method: \"S256\",",
+                  "  prompt: \"select_account\"",
+                  "};",
+                  "const query = Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join(\"&\");",
+                  "const url = `https://accounts.google.com/o/oauth2/v2/auth?${query}`;",
+                  "",
+                  "pm.environment.set(\"googleCodeVerifier\", verifier);",
+                  "pm.environment.set(\"googleCode\", \"\");",
+                  "pm.environment.set(\"googleAuthUrl\", url);",
+                  "console.log(\"Open this URL in a browser:\", url);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const url = pm.environment.get(\"googleAuthUrl\");",
+                  "pm.visualizer.set(`<p>Open this URL in a browser, sign in, then copy the redirect URL into <code>googleCode</code>:</p><textarea style=\"width:100%;height:120px\" readonly>{{url}}</textarea>`, { url });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Calls /health only so the scripts run. The output is the Google sign-in URL (Visualize tab, Console, or `googleAuthUrl`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Google Sign-In",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"deviceId\")) {",
+                  "  pm.environment.set(\"deviceId\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "}",
+                  "",
+                  "let raw = (pm.environment.get(\"googleCode\") || \"\").trim();",
+                  "if (!raw) throw new Error(\"Paste the redirect URL (or the code) into googleCode first\");",
+                  "const match = raw.match(/[?&]code=([^&#]+)/);",
+                  "if (match) raw = match[1];",
+                  "pm.variables.set(\"googleCodeValue\", decodeURIComponent(raw));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"googleCode\", \"\");",
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { tokens, session, isNewUser } = pm.response.json().data;",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "  pm.environment.set(\"sessionId\", session.id);",
+                  "  pm.test(\"isNewUser is a boolean\", () => pm.expect(isNewUser).to.be.a(\"boolean\"));",
+                  "  pm.test(\"no-store cache header\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+                  "  console.log(\"isNewUser:\", isNewUser);",
+                  "} else {",
+                  "  console.log(\"Google sign-in failed:\", pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{googleCodeValue}}\",\n  \"codeVerifier\": \"{{googleCodeVerifier}}\",\n  \"redirectUri\": \"{{googleRedirectUri}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/google",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "google"]
+            },
+            "description": "Exchanges the Google code on the server and signs in. The response matches Login, plus `isNewUser`.\n\nErrors: 401 `GOOGLE_AUTH_FAILED` (bad, used or expired code, wrong verifier or redirect URI, client ID mismatch), 403 `GOOGLE_EMAIL_NOT_VERIFIED`, 403 `ACCOUNT_SUSPENDED`, 503 `GOOGLE_NOT_CONFIGURED`, 422 for a malformed body."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Account & Sessions",
       "auth": {
         "type": "bearer",

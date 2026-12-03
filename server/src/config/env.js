@@ -94,6 +94,8 @@ const schema = z.object({
   AUTH_MAX_SESSIONS: z.coerce.number().int().positive().default(10),
   GEOIP_DB_PATH: optionalString,
   APP_TIMEZONE: z.string().min(1).default("Africa/Kigali"),
+  GOOGLE_CLIENT_ID: optionalString,
+  GOOGLE_CLIENT_SECRET: optionalString,
 });
 
 const result = schema.safeParse(process.env);

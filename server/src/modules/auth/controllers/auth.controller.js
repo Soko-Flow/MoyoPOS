@@ -2,6 +2,7 @@ const authService = require("../services/auth.service");
 const { ok, accepted, noContent } = require("../../../utils/response");
 const sessionService = require("../services/session.service");
 const passwordService = require("../services/password.service");
+const googleService = require("../services/google.service");
 
 const clientContext = (req) => ({
   ip: req.ip,
@@ -87,3 +88,16 @@ exports.changePassword = async (req, res) =>
       clientContext(req),
     ),
   );
+
+exports.google = async (req, res) => {
+  const { device, ...grant } = req.valid.body;
+  const { user, isNewUser } = await googleService.signInWithGoogle(grant);
+  const result = await sessionService.startSession(
+    user,
+    device,
+    clientContext(req),
+    "GOOGLE",
+  );
+  noStore(res);
+  return ok(res, { ...result, isNewUser });
+};

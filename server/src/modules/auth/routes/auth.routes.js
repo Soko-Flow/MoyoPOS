@@ -77,4 +77,6 @@ router.post(
   controller.changePassword,
 );
 
+router.post("/google", authLimiter, validate(schema.google), controller.google);
+
 module.exports = router;
