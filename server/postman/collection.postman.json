@@ -706,6 +706,280 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Auth – Passkeys",
+      "description": "Passkeys need a real authenticator, so these requests use the page on swiftgoma.com and the browser's DevTools.\n\n**Add a passkey** (sign in first, so `accessToken` is set):\n1. Send **Passkey Register – Start**. It saves `passkeyChallengeId` and builds `passkeyBrowserUrl`.\n2. Open a new browser tab, press F12, go to **Network**, and tick **Preserve log**.\n3. Paste `passkeyBrowserUrl` into that tab, click **Continue** and approve with Windows Hello (or your phone).\n4. The tab then fails to reach `127.0.0.1:53682`. That's expected.\n5. In Network, click the failed **passkey** request → **Payload** → **Form Data** → copy the value of `result` (use *view decoded* / *view parsed*). Pasting the URL-encoded form also works.\n6. Paste it into the environment variable `passkeyResult` and send **Passkey Register – Verify** within 5 minutes.\n\n**Sign in with a passkey**: same steps with **Passkey Login – Start** and **Passkey Login – Verify**. Verify saves `accessToken`, `refreshToken` and `sessionId` like Login.\n\nEach challenge works once and expires after 5 minutes. Run Start again for every attempt. If the page shows an error instead of a prompt, check that the server has PASSKEY_RP_ID=swiftgoma.com and PASSKEY_ORIGINS=https://swiftgoma.com.",
+      "item": [
+        {
+          "name": "Passkey Register – Start",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const CryptoJS = require('crypto-js');",
+                  "  const b64url = (wa) => CryptoJS.enc.Base64.stringify(wa).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "  const { challengeId, options } = pm.response.json().data;",
+                  "  const state = b64url(CryptoJS.lib.WordArray.random(32));",
+                  "  const port = Number(pm.environment.get('passkeyPort') || 53682);",
+                  "  const payload = JSON.stringify({ mode: 'create', options, port, state });",
+                  "  const url = pm.environment.get('passkeyPageUrl') + '#' + b64url(CryptoJS.enc.Utf8.parse(payload));",
+                  "  pm.environment.set('passkeyChallengeId', challengeId);",
+                  "  pm.environment.set('passkeyResult', '');",
+                  "  pm.environment.set('passkeyBrowserUrl', url);",
+                  "  console.log('Open in a browser:', url);",
+                  "  pm.visualizer.set('<p>Open this in a browser tab with DevTools → Network (Preserve log) open:</p><textarea style=\"width:100%;height:140px\" readonly>{{url}}</textarea>', { url });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/register/options",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "register", "options"]
+            },
+            "description": "Returns `{ challengeId, options }` for `navigator.credentials.create()`. Requires sign-in. 409 `PASSKEY_LIMIT` at 10 passkeys, 503 `PASSKEYS_NOT_CONFIGURED` without PASSKEY_* env vars."
+          },
+          "response": []
+        },
+        {
+          "name": "Passkey Register – Verify",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let raw = (pm.environment.get('passkeyResult') || '').trim();",
+                  "if (!raw) throw new Error('Paste the result value from DevTools into passkeyResult first');",
+                  "if (raw.startsWith('%7B')) raw = decodeURIComponent(raw.replace(/\\+/g, ' '));",
+                  "const result = JSON.parse(raw);",
+                  "if (!result.ok) throw new Error('The page reported: ' + result.error);",
+                  "pm.variables.set('passkeyResponseJson', JSON.stringify(result.response));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('passkeyResult', '');",
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const passkey = pm.response.json().data;",
+                  "  pm.environment.set('passkeyId', passkey.id);",
+                  "  console.log('Passkey added:', passkey);",
+                  "} else {",
+                  "  console.log('Register failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{passkeyChallengeId}}\",\n  \"response\": {{passkeyResponseJson}},\n  \"name\": \"{{passkeyName}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/register/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "register", "verify"]
+            },
+            "description": "Stores the passkey and emails the user (template `passkey-changed`, action `added`). Errors: 400 `PASSKEY_REGISTRATION_FAILED` (used/expired challenge, wrong origin or RP ID, no user verification), 409 `PASSKEY_EXISTS`, 422 malformed body."
+          },
+          "response": []
+        },
+        {
+          "name": "Passkey Login – Start",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const CryptoJS = require('crypto-js');",
+                  "  const b64url = (wa) => CryptoJS.enc.Base64.stringify(wa).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "  const { challengeId, options } = pm.response.json().data;",
+                  "  const state = b64url(CryptoJS.lib.WordArray.random(32));",
+                  "  const port = Number(pm.environment.get('passkeyPort') || 53682);",
+                  "  const payload = JSON.stringify({ mode: 'get', options, port, state });",
+                  "  const url = pm.environment.get('passkeyPageUrl') + '#' + b64url(CryptoJS.enc.Utf8.parse(payload));",
+                  "  pm.environment.set('passkeyChallengeId', challengeId);",
+                  "  pm.environment.set('passkeyResult', '');",
+                  "  pm.environment.set('passkeyBrowserUrl', url);",
+                  "  console.log('Open in a browser:', url);",
+                  "  pm.visualizer.set('<p>Open this in a browser tab with DevTools → Network (Preserve log) open:</p><textarea style=\"width:100%;height:140px\" readonly>{{url}}</textarea>', { url });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/login/options",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "login", "options"]
+            },
+            "description": "Returns `{ challengeId, options }` for `navigator.credentials.get()`. No email needed: the authenticator lists the passkeys it has for swiftgoma.com."
+          },
+          "response": []
+        },
+        {
+          "name": "Passkey Login – Verify",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('deviceId')) {",
+                  "  pm.environment.set('deviceId', pm.variables.replaceIn('{{$guid}}'));",
+                  "}",
+                  "let raw = (pm.environment.get('passkeyResult') || '').trim();",
+                  "if (!raw) throw new Error('Paste the result value from DevTools into passkeyResult first');",
+                  "if (raw.startsWith('%7B')) raw = decodeURIComponent(raw.replace(/\\+/g, ' '));",
+                  "const result = JSON.parse(raw);",
+                  "if (!result.ok) throw new Error('The page reported: ' + result.error);",
+                  "pm.variables.set('passkeyResponseJson', JSON.stringify(result.response));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('passkeyResult', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { tokens, session, user } = pm.response.json().data;",
+                  "  pm.environment.set('accessToken', tokens.accessToken);",
+                  "  pm.environment.set('refreshToken', tokens.refreshToken);",
+                  "  pm.environment.set('sessionId', session.id);",
+                  "  pm.test('no-store cache header', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "  console.log('Signed in as', user.email);",
+                  "} else {",
+                  "  console.log('Passkey sign-in failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{passkeyChallengeId}}\",\n  \"response\": {{passkeyResponseJson}},\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/login/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "login", "verify"]
+            },
+            "description": "Signs in like Login (session `authMethod` PASSKEY). Errors: 401 `PASSKEY_AUTH_FAILED` (used/expired challenge, unknown or removed passkey, bad signature, wrong origin), 403 `ACCOUNT_SUSPENDED`, 422 malformed body."
+          },
+          "response": []
+        },
+        {
+          "name": "List Passkeys",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data || [];",
+                  "pm.test('no key material in the response', () => list.forEach((p) => pm.expect(p).to.not.have.property('publicKey')));",
+                  "if (list.length) pm.environment.set('passkeyId', list[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys"]
+            },
+            "description": "Newest first: `id`, `name`, `deviceType`, `synced`, `createdAt`, `lastUsedAt`. Saves the first id as `passkeyId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Passkey",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.environment.set('passkeyId', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/{{passkeyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "{{passkeyId}}"]
+            },
+            "description": "Removes the passkey from the account and emails the user (action `removed`). The copy on the device stays: delete it in Windows Settings → Accounts → Passkeys, or it will still be offered at sign-in and fail with 401."
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }

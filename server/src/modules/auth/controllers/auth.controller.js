@@ -1,8 +1,9 @@
 const authService = require("../services/auth.service");
-const { ok, accepted, noContent } = require("../../../utils/response");
+const { ok, created, accepted, noContent } = require("../../../utils/response");
 const sessionService = require("../services/session.service");
 const passwordService = require("../services/password.service");
 const googleService = require("../services/google.service");
+const passkeyService = require("../services/passkey.service");
 
 const clientContext = (req) => ({
   ip: req.ip,
@@ -100,4 +101,51 @@ exports.google = async (req, res) => {
   );
   noStore(res);
   return ok(res, { ...result, isNewUser });
+};
+
+exports.passkeyLoginOptions = async (req, res) => {
+  const result = await passkeyService.startLogin();
+  noStore(res);
+  return ok(res, result);
+};
+
+exports.passkeyLoginVerify = async (req, res) => {
+  const { device, ...assertion } = req.valid.body;
+  const user = await passkeyService.finishLogin(assertion);
+  const result = await sessionService.startSession(
+    user,
+    device,
+    clientContext(req),
+    "PASSKEY",
+  );
+  noStore(res);
+  return ok(res, result);
+};
+
+exports.passkeyRegisterOptions = async (req, res) => {
+  const result = await passkeyService.startRegistration(req.user.id);
+  noStore(res);
+  return ok(res, result);
+};
+
+exports.passkeyRegisterVerify = async (req, res) =>
+  created(
+    res,
+    await passkeyService.finishRegistration(
+      req.valid.body,
+      req.user.id,
+      clientContext(req),
+    ),
+  );
+
+exports.listPasskeys = async (req, res) =>
+  ok(res, await passkeyService.listPasskeys(req.user.id));
+
+exports.deletePasskey = async (req, res) => {
+  await passkeyService.deletePasskey(
+    req.user.id,
+    req.valid.params.id,
+    clientContext(req),
+  );
+  return noContent(res);
 };

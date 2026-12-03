@@ -25,4 +25,6 @@ module.exports = {
   pendingUserTtlDays: env.AUTH_PENDING_USER_TTL_DAYS,
   sessionMaxDays: env.AUTH_SESSION_MAX_DAYS,
   maxSessions: env.AUTH_MAX_SESSIONS,
+  passkeyChallengeTtlSeconds: env.PASSKEY_CHALLENGE_TTL_SECONDS,
+  maxPasskeys: env.AUTH_MAX_PASSKEYS,
 };

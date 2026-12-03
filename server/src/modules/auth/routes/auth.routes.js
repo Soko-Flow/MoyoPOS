@@ -79,4 +79,38 @@ router.post(
 
 router.post("/google", authLimiter, validate(schema.google), controller.google);
 
+router.post(
+  "/passkeys/login/options",
+  authLimiter,
+  controller.passkeyLoginOptions,
+);
+router.post(
+  "/passkeys/login/verify",
+  authLimiter,
+  validate(schema.passkeyLoginVerify),
+  controller.passkeyLoginVerify,
+);
+
+router.get("/passkeys", authenticate, userLimiter, controller.listPasskeys);
+router.post(
+  "/passkeys/register/options",
+  authenticate,
+  userLimiter,
+  controller.passkeyRegisterOptions,
+);
+router.post(
+  "/passkeys/register/verify",
+  authenticate,
+  userLimiter,
+  validate(schema.passkeyRegisterVerify),
+  controller.passkeyRegisterVerify,
+);
+router.delete(
+  "/passkeys/:id",
+  authenticate,
+  userLimiter,
+  validate(schema.passkeyParams),
+  controller.deletePasskey,
+);
+
 module.exports = router;

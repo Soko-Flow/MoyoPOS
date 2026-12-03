@@ -87,3 +87,59 @@ exports.google = z.object({
     })
     .strict(),
 });
+
+const base64url = (max) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .regex(/^[A-Za-z0-9_-]+$/, "Invalid base64url value");
+
+const credentialFields = {
+  id: base64url(1400),
+  rawId: base64url(1400),
+  type: z.literal("public-key"),
+  clientExtensionResults: z.record(z.string(), z.unknown()),
+  authenticatorAttachment: z.enum(["platform", "cross-platform"]).optional(),
+};
+
+const registrationResponse = z.looseObject({
+  ...credentialFields,
+  response: z.looseObject({
+    clientDataJSON: base64url(4096),
+    attestationObject: base64url(65536),
+    transports: z.array(z.string().max(32)).max(10).optional(),
+  }),
+});
+
+const authenticationResponse = z.looseObject({
+  ...credentialFields,
+  response: z.looseObject({
+    clientDataJSON: base64url(4096),
+    authenticatorData: base64url(4096),
+    signature: base64url(2048),
+    userHandle: base64url(128).nullish(),
+  }),
+});
+
+exports.passkeyRegisterVerify = z.object({
+  body: z
+    .object({
+      challengeId: z.string().uuid(),
+      response: registrationResponse,
+      name: optionalText(60),
+    })
+    .strict(),
+});
+
+exports.passkeyLoginVerify = z.object({
+  body: z
+    .object({
+      challengeId: z.string().uuid(),
+      response: authenticationResponse,
+      device,
+    })
+    .strict(),
+});
+
+exports.passkeyParams = idParams;

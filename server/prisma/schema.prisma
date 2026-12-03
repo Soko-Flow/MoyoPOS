@@ -40,10 +40,16 @@ enum EmailChallengePurpose {
   PASSWORD_RESET
 }
 
+enum WebAuthnChallengePurpose {
+  REGISTRATION
+  AUTHENTICATION
+}
+
 // =============================== MODELS ========================
 
 model User {
   id              String     @id @default(uuid())
+  webauthnUserId  String?    @unique
   name            String
   email           String     @unique
   passwordHash    String?
@@ -53,18 +59,54 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  role            Role?            @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  oauthAccounts   OAuthAccount[]
-  mfaMethods      UserMfaMethod[]
-  emailChallenges EmailChallenge[]
-  sessions        AuthSession[]
-  passkeys        Passkey[]
-  recoveryCodes   RecoveryCode[]
-  devices         UserDevice[]
+  role               Role?               @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  oauthAccounts      OAuthAccount[]
+  mfaMethods         UserMfaMethod[]
+  emailChallenges    EmailChallenge[]
+  sessions           AuthSession[]
+  passkeys           Passkey[]
+  recoveryCodes      RecoveryCode[]
+  devices            UserDevice[]
+  webauthnChallenges WebAuthnChallenge[]
 
   @@index([status, updatedAt])
   @@index([roleId])
   @@map("users")
+}
+
+model Passkey {
+  id           String    @id @default(uuid())
+  userId       String
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  deviceName   String?
+  deviceType   String?
+  backedUp     Boolean   @default(false)
+  aaguid       String?
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("passkeys")
+}
+
+model WebAuthnChallenge {
+  id        String                   @id @default(uuid())
+  userId    String?
+  purpose   WebAuthnChallengePurpose
+  challenge String
+  expiresAt DateTime
+  createdAt DateTime                 @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("webauthn_challenges")
 }
 
 model Role {
@@ -182,24 +224,6 @@ model RefreshToken {
   @@index([sessionId, expiresAt])
   @@index([expiresAt])
   @@map("refresh_tokens")
-}
-
-model Passkey {
-  id           String    @id @default(uuid())
-  userId       String
-  credentialId String    @unique
-  publicKey    Bytes
-  counter      BigInt    @default(0)
-  transports   String[]
-  deviceName   String?
-  backedUp     Boolean   @default(false)
-  lastUsedAt   DateTime?
-  createdAt    DateTime  @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("passkeys")
 }
 
 model UserDevice {

@@ -96,6 +96,23 @@ const schema = z.object({
   APP_TIMEZONE: z.string().min(1).default("Africa/Kigali"),
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
+  PASSKEY_RP_ID: optionalString,
+  PASSKEY_RP_NAME: z.string().trim().min(1).default("SokoFlow"),
+  PASSKEY_ORIGINS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim().replace(/\/+$/, ""))
+        .filter(Boolean),
+    ),
+  PASSKEY_CHALLENGE_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(300),
+  AUTH_MAX_PASSKEYS: z.coerce.number().int().positive().default(10),
 });
 
 const result = schema.safeParse(process.env);
