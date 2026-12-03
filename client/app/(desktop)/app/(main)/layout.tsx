@@ -1,3 +1,4 @@
+import { AppShell } from "@/components/app/app-shell";
 import { RequireAuth } from "@/components/auth/auth-guard";
 
 export default function MainLayout({
@@ -5,5 +6,9 @@ export default function MainLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <RequireAuth>{children}</RequireAuth>;
+  return (
+    <RequireAuth>
+      <AppShell>{children}</AppShell>
+    </RequireAuth>
+  );
 }

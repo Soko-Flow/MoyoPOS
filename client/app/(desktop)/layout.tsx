@@ -12,8 +12,8 @@ export default function DesktopLayout({
   children: React.ReactNode;
 }) {
   return (
-    <main className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col">
       <AuthProvider>{children}</AuthProvider>
-    </main>
+    </div>
   );
 }

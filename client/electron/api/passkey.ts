@@ -144,3 +144,18 @@ export async function addPasskey(name?: string): Promise<Passkey> {
     ...(name ? { name } : {}),
   });
 }
+
+export async function reauthWithPasskey(): Promise<{
+  authenticatedAt: string;
+  expiresAt: string;
+}> {
+  const { challengeId, options } = await authedPost<Options>(
+    "/auth/reauth/passkey/options",
+  );
+  const response = await ceremony("get", options);
+  return authedPost("/auth/reauth", {
+    method: "PASSKEY",
+    challengeId,
+    response,
+  });
+}

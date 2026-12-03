@@ -9,7 +9,7 @@ import {
   runBrowserFlow,
   sameSecret,
 } from "./browser-flow";
-import { finishSignIn } from "./session";
+import { authedPost, finishSignIn } from "./session";
 import type { SignInResult } from "./session";
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -121,4 +121,12 @@ export async function signInWithGoogle(): Promise<SignInResult> {
   const grant = await authorize();
   const device = await getDevice();
   return finishSignIn(await post("/auth/google", { ...grant, device }));
+}
+
+export type LinkedAccount = { provider: "GOOGLE"; connectedAt: string };
+
+/** Links a Google account to the signed-in user (needs a recent sign-in). */
+export async function linkGoogle(): Promise<LinkedAccount> {
+  const grant = await authorize();
+  return authedPost<LinkedAccount>("/auth/linked-accounts/google", grant);
 }

@@ -34,7 +34,6 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import type { SignInResult } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type Step = "choose" | "email" | "details";

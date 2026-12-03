@@ -16,6 +16,8 @@ const reauthService = require("../services/reauth.service");
 const approvalService = require("../services/approval.service");
 const securityService = require("../../security/security.service");
 const accountService = require("../services/account.service");
+const linkedAccountsService = require("../services/linked-accounts.service");
+const authConfig = require("../auth.config");
 
 async function signIn(req, res, user, device, authMethod, extra = {}) {
   noStore(res);
@@ -80,6 +82,9 @@ exports.logout = async (req, res) => {
 
 exports.me = async (req, res) =>
   ok(res, await sessionService.getMe(req.user.id));
+
+exports.updateMe = async (req, res) =>
+  ok(res, await accountService.updateProfile(req.user.id, req.valid.body));
 
 exports.listSessions = async (req, res) =>
   ok(res, await sessionService.listSessions(req.user.id, req.user.sessionId));
@@ -269,8 +274,38 @@ exports.mfaRecoveryCodes = async (req, res) => {
   return ok(res, result);
 };
 
-exports.reauthMethods = async (req, res) =>
-  ok(res, { methods: await reauthService.availableMethods(req.user.id) });
+exports.reauthMethods = async (req, res) => {
+  const at = req.user.authenticatedAt;
+  const fresh = Boolean(
+    at && Date.now() - at.getTime() <= authConfig.reauthMaxAgeSeconds * 1000,
+  );
+  return ok(res, {
+    methods: await reauthService.availableMethods(req.user.id),
+    fresh,
+  });
+};
+
+exports.listLinkedAccounts = async (req, res) =>
+  ok(res, await linkedAccountsService.listLinkedAccounts(req.user.id));
+
+exports.linkGoogle = async (req, res) =>
+  created(
+    res,
+    await linkedAccountsService.linkGoogle(
+      req.user.id,
+      req.valid.body,
+      clientContext(req),
+    ),
+  );
+
+exports.unlinkAccount = async (req, res) => {
+  await linkedAccountsService.unlinkAccount(
+    req.user.id,
+    req.valid.params.provider,
+    clientContext(req),
+  );
+  return noContent(res);
+};
 
 exports.reauthEmailCode = async (req, res) =>
   accepted(res, await reauthService.sendEmailCode(req.user.id));

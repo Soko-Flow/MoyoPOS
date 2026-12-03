@@ -44,6 +44,13 @@ router.post("/refresh", validate(schema.refresh), controller.refresh);
 router.post("/logout", validate(schema.logout), controller.logout);
 
 router.get("/me", authenticate, userLimiter, controller.me);
+router.patch(
+  "/me",
+  authenticate,
+  userLimiter,
+  validate(schema.updateMe),
+  controller.updateMe,
+);
 router.get("/sessions", authenticate, userLimiter, controller.listSessions);
 router.delete(
   "/sessions",
@@ -202,6 +209,29 @@ router.post(
   reauthLimiter,
   validate(schema.reauth),
   controller.reauth,
+);
+
+router.get(
+  "/linked-accounts",
+  authenticate,
+  userLimiter,
+  controller.listLinkedAccounts,
+);
+router.post(
+  "/linked-accounts/google",
+  authenticate,
+  userLimiter,
+  requireRecentAuth(),
+  validate(schema.linkGoogle),
+  controller.linkGoogle,
+);
+router.delete(
+  "/linked-accounts/:provider",
+  authenticate,
+  userLimiter,
+  requireRecentAuth(),
+  validate(schema.linkedAccountParams),
+  controller.unlinkAccount,
 );
 
 router.delete(

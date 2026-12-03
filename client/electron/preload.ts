@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld("sokoflow", {
       invoke("auth:turnstile", input),
     addPasskey: (input?: { name?: string }) =>
       invoke("auth:passkey-add", input),
+    reauthWithPasskey: () => invoke("auth:passkey-reauth"),
+    linkGoogle: () => invoke("auth:google-link"),
     cancelBrowserFlow: () => invoke("auth:browser-cancel"),
     onChange: (callback: (state: string) => void) => {
       const listener = (_event: unknown, state: string) => callback(state);

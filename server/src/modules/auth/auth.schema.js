@@ -190,6 +190,24 @@ exports.reauth = z.object({
 
 exports.activity = z.object({ query: z.object(pagination) });
 
+exports.updateMe = z.object({
+  body: z.object({ name: text(100) }).strict(),
+});
+
+exports.linkGoogle = z.object({
+  body: z
+    .object({
+      code: z.string().min(10).max(2048),
+      codeVerifier,
+      redirectUri: loopbackRedirect,
+    })
+    .strict(),
+});
+
+exports.linkedAccountParams = z.object({
+  params: z.object({ provider: z.enum(["GOOGLE"]) }),
+});
+
 exports.deleteAccount = z.object({
   body: z
     .object({

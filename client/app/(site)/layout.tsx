@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { JsonLd, siteGraph } from "@/lib/json-ld";

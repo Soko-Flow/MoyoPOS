@@ -189,10 +189,20 @@ app.on("activate", () => {
 void app.whenReady().then(() => {
   protocol.handle("app", serveApp);
 
+  // Deny everything except writing text to the clipboard (Copy buttons),
+  // and only for the app's own pages.
   session.defaultSession.setPermissionRequestHandler(
-    (_wc, _permission, callback) => callback(false),
+    (_wc, permission, callback, details) =>
+      callback(
+        permission === "clipboard-sanitized-write" &&
+          isAppUrl(details.requestingUrl),
+      ),
   );
-  session.defaultSession.setPermissionCheckHandler(() => false);
+  session.defaultSession.setPermissionCheckHandler(
+    (_wc, permission, _origin, details) =>
+      permission === "clipboard-sanitized-write" &&
+      isAppUrl(details.requestingUrl ?? ""),
+  );
 
   ipcMain.handle("app:device", async (event) => {
     assertSender(event);

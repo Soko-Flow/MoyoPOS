@@ -37,6 +37,23 @@ const AUTH_ERRORS: Record<string, string> = {
   TURNSTILE_REQUIRED: "We couldn't confirm you're human. Please try again.",
   TURNSTILE_FAILED: "We couldn't confirm you're human. Please try again.",
   TURNSTILE_NOT_CONFIGURED: "Sign-up isn't available right now.",
+  INVALID_PASSWORD: "That password is incorrect.",
+  PASSWORD_UNCHANGED: "Choose a password you haven't just used.",
+  PASSKEY_VERIFICATION_FAILED: "That passkey didn't work. Try another way.",
+  PASSKEY_NOT_FOUND: "That passkey isn't linked to your account.",
+  MFA_ALREADY_ENABLED: "This method is already turned on.",
+  MFA_SETUP_REQUIRED: "Your setup expired. Close this and start again.",
+  MFA_METHOD_NOT_ENABLED: "That method isn't turned on for your account.",
+  MFA_NOT_ENABLED: "Turn on two-factor authentication first.",
+  OAUTH_ALREADY_LINKED: "This Google account is already linked.",
+  OAUTH_ACCOUNT_IN_USE:
+    "This Google account is linked to another SokoFlow account.",
+  OAUTH_PROVIDER_LINKED: "A Google account is already linked. Unlink it first.",
+  LAST_SIGN_IN_METHOD:
+    "Add a password or passkey first, so you can still sign in.",
+  NOT_FOUND: "That item no longer exists. Refresh and try again.",
+  LAST_ADMIN:
+    "You're the last system admin. Make someone else an admin first.",
   VALIDATION_ERROR: "Some details aren't valid. Check them and try again.",
   NETWORK_ERROR:
     "Can't reach SokoFlow. Check your internet connection and try again.",

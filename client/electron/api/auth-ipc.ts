@@ -2,8 +2,8 @@ import { ipcMain } from "electron";
 import type { IpcMainInvokeEvent } from "electron";
 import { HttpError, toErrorBody } from "./http";
 import { cancelBrowserFlow } from "./browser-flow";
-import { signInWithGoogle } from "./google";
-import { addPasskey, signInWithPasskey } from "./passkey";
+import { linkGoogle, signInWithGoogle } from "./google";
+import { addPasskey, reauthWithPasskey, signInWithPasskey } from "./passkey";
 import {
   getAccessToken,
   getState,
@@ -95,6 +95,10 @@ export function registerAuthIpc(assertSender: Guard) {
     const name = field(arg, "name");
     return addPasskey(name === undefined ? undefined : str(name, 60));
   });
+
+  handle("auth:passkey-reauth", () => reauthWithPasskey());
+
+  handle("auth:google-link", () => linkGoogle());
 
   handle("auth:browser-cancel", async () => cancelBrowserFlow());
 

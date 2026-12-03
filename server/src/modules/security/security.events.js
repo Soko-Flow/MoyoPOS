@@ -23,6 +23,7 @@ const EVENTS = Object.freeze({
   authn_password_reset_request: event(INFO, OK, [], true),
   authn_password_reset: event(WARN, OK, ["revokedSessions"], true),
   authn_oauth_linked: event(WARN, OK, ["provider"], true),
+  authn_oauth_unlinked: event(WARN, OK, ["provider"], true),
   authn_passkey_added: event(WARN, OK, ["name"], true),
   authn_passkey_removed: event(WARN, OK, ["name"], true),
   authn_mfa_enabled: event(WARN, OK, ["method"], true),

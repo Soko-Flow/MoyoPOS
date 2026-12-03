@@ -2,8 +2,12 @@ import type {
   AccessToken,
   AuthState,
   IpcResult,
+  LinkedAccount,
   MfaMethod,
+  Passkey,
+  ReauthResult,
   SignInResult,
+  TurnstileAction,
 } from "@/lib/api/types";
 
 export {};
@@ -41,6 +45,8 @@ declare global {
         signInWithGoogle(): Promise<IpcResult<SignInResult>>;
         signInWithPasskey(): Promise<IpcResult<SignInResult>>;
         addPasskey(input?: { name?: string }): Promise<IpcResult<Passkey>>;
+        reauthWithPasskey(): Promise<IpcResult<ReauthResult>>;
+        linkGoogle(): Promise<IpcResult<LinkedAccount>>;
         cancelBrowserFlow(): Promise<IpcResult<void>>;
         onChange(callback: (state: AuthState) => void): () => void;
         getTurnstileToken(input: {

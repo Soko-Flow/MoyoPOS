@@ -73,3 +73,50 @@ export type Passkey = {
 };
 
 export type TurnstileAction = "register" | "resend-code" | "forgot-password";
+
+export type ReauthMethod = "PASSWORD" | "PASSKEY" | MfaMethod;
+
+export type ReauthBody =
+  | { method: "PASSWORD"; password: string }
+  | { method: MfaMethod; code: string };
+
+export type ReauthResult = { authenticatedAt: string; expiresAt: string };
+
+export type MfaMethodStatus = { enabled: boolean; enabledAt: string | null };
+
+export type MfaStatus = {
+  enabled: boolean;
+  authenticatorApp: MfaMethodStatus;
+  email: MfaMethodStatus;
+  recoveryCodesRemaining: number;
+};
+
+export type AuthenticatorSetup = { secret: string; otpauthUrl: string };
+
+export type MfaEnableResult = {
+  enabled: true;
+  recoveryCodes: string[] | null;
+};
+
+export type ChangePasswordResult = { message: string; revokedSessions: number };
+
+export type SocialProvider = "GOOGLE";
+
+export type LinkedAccount = { provider: SocialProvider; connectedAt: string };
+
+export type ReauthInfo = { methods: ReauthMethod[]; fresh: boolean };
+
+export type MfaProof = { method: MfaMethod; code: string };
+
+export type ActivityItem = {
+  id: string;
+  event: string;
+  level: "INFO" | "WARN" | "CRITICAL";
+  outcome: "SUCCESS" | "FAILURE";
+  occurredAt: string;
+  deviceName: string | null;
+  ipAddress: string | null;
+  location: string | null;
+  current: boolean;
+  details: Record<string, unknown>;
+};

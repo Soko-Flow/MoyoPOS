@@ -3,6 +3,8 @@ import { API_BASE_URL, REQUEST_TIMEOUT_MS } from "./constants";
 import { installInterceptors } from "./interceptors";
 
 declare module "axios" {
+  // Type parameters must match axios's own declaration to merge.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
   interface AxiosRequestConfig<D = any> {
     skipAuth?: boolean;
     _authRetried?: boolean;
