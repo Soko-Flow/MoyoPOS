@@ -1,7 +1,30 @@
 import { contextBridge, ipcRenderer } from "electron";
 
+const invoke = (channel: string, arg?: unknown) =>
+  ipcRenderer.invoke(channel, arg);
+
 contextBridge.exposeInMainWorld("sokoflow", {
   app: {
     getDevice: () => ipcRenderer.invoke("app:device"),
+  },
+  auth: {
+    status: () => invoke("auth:status"),
+    getAccessToken: (input?: { rejected?: string }) =>
+      invoke("auth:access-token", input),
+    login: (input: { email: string; password: string }) =>
+      invoke("auth:login", input),
+    verifyEmail: (input: { email: string; code: string }) =>
+      invoke("auth:verify-email", input),
+    verifyMfa: (input: { method: string; code: string }) =>
+      invoke("auth:mfa-verify", input),
+    sendMfaEmailCode: () => invoke("auth:mfa-email"),
+    logout: () => invoke("auth:logout"),
+    onChange: (callback: (state: string) => void) => {
+      const listener = (_event: unknown, state: string) => callback(state);
+      ipcRenderer.on("auth:changed", listener);
+      return () => {
+        ipcRenderer.removeListener("auth:changed", listener);
+      };
+    },
   },
 });

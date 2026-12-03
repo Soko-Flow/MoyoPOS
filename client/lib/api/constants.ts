@@ -1,0 +1,29 @@
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"
+).replace(/\/+$/, "");
+export const API_BASE_URL = `${API_URL}/api/v1`;
+
+export const REQUEST_TIMEOUT_MS = 15_000;
+export const ACCESS_TOKEN_MIN_TTL_MS = 30_000;
+export const MAX_RETRIES = 2;
+export const RETRY_BASE_DELAY_MS = 400;
+
+export const HEADERS = {
+  authorization: "Authorization",
+  requestId: "X-Request-Id",
+  turnstile: "X-Turnstile-Token",
+} as const;
+
+export const ENDPOINTS = {
+  auth: {
+    register: "/auth/register",
+    resendCode: "/auth/resend-code",
+    forgotPassword: "/auth/forgot-password",
+    resetPassword: "/auth/reset-password",
+    me: "/auth/me",
+    sessions: "/auth/sessions",
+    session: (id: string) => `/auth/sessions/${encodeURIComponent(id)}`,
+    changePassword: "/auth/change-password",
+    activity: "/auth/activity",
+  },
+} as const;

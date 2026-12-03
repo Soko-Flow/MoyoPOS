@@ -1,4 +1,5 @@
-export type MfaMethod = "AUTHENTICATOR_APP" | "EMAIL_OTP" | "RECOVERY_CODE";
+import type { MfaMethod } from "./api/types";
+export type { MfaMethod };
 
 export type PendingVerification =
   | { kind: "email"; email: string; codeSentAt: number }

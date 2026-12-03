@@ -1,0 +1,84 @@
+import { ipcMain } from "electron";
+import type { IpcMainInvokeEvent } from "electron";
+import { HttpError, toErrorBody } from "./http";
+import {
+  getAccessToken,
+  getState,
+  login,
+  logout,
+  sendMfaEmailCode,
+  verifyEmail,
+  verifyMfa,
+} from "./session";
+
+type Guard = (event: IpcMainInvokeEvent) => void;
+
+const MFA_METHODS = [
+  "AUTHENTICATOR_APP",
+  "EMAIL_OTP",
+  "RECOVERY_CODE",
+] as const;
+
+function badInput(): never {
+  throw new HttpError({
+    status: 400,
+    code: "BAD_REQUEST",
+    message: "Invalid input.",
+  });
+}
+
+function str(value: unknown, max: number): string {
+  if (typeof value !== "string" || value.length === 0 || value.length > max)
+    badInput();
+  return value;
+}
+
+function field(arg: unknown, key: string): unknown {
+  return arg && typeof arg === "object"
+    ? (arg as Record<string, unknown>)[key]
+    : undefined;
+}
+
+export function registerAuthIpc(assertSender: Guard) {
+  const handle = (channel: string, fn: (arg: unknown) => Promise<unknown>) => {
+    ipcMain.handle(channel, async (event, arg: unknown) => {
+      assertSender(event);
+      try {
+        return { ok: true, data: await fn(arg) };
+      } catch (error) {
+        return { ok: false, error: toErrorBody(error) };
+      }
+    });
+  };
+
+  handle("auth:status", () => getState());
+
+  handle("auth:access-token", (arg) => {
+    const rejected = field(arg, "rejected");
+    return getAccessToken(
+      rejected === undefined ? undefined : str(rejected, 4096),
+    );
+  });
+
+  handle("auth:login", (arg) =>
+    login(str(field(arg, "email"), 254), str(field(arg, "password"), 128)),
+  );
+
+  handle("auth:verify-email", (arg) =>
+    verifyEmail(str(field(arg, "email"), 254), str(field(arg, "code"), 6)),
+  );
+
+  handle("auth:mfa-verify", (arg) => {
+    const method = field(arg, "method");
+    if (!MFA_METHODS.includes(method as (typeof MFA_METHODS)[number]))
+      badInput();
+    return verifyMfa(
+      method as (typeof MFA_METHODS)[number],
+      str(field(arg, "code"), 20),
+    );
+  });
+
+  handle("auth:mfa-email", () => sendMfaEmailCode());
+
+  handle("auth:logout", () => logout());
+}

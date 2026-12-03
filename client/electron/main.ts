@@ -13,12 +13,15 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { getDevice } from "./device";
+import { API_URL } from "./config";
+import { registerAuthIpc } from "./api/auth-ipc";
+import { initSession } from "./api/session";
 
 const isDev = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:3000";
 const APP_HOST = "sokoflow";
 const APP_URL = `app://${APP_HOST}/`;
-const API_URL = process.env.SOKOFLOW_API_URL || "http://localhost:4000";
+
 const OUT_DIR = path.join(__dirname, "..", "out");
 
 const APP_ID = "com.sokoflows.app";
@@ -195,6 +198,9 @@ void app.whenReady().then(() => {
     assertSender(event);
     return getDevice();
   });
+
+  registerAuthIpc(assertSender);
+  initSession();
 
   nativeTheme.on("updated", () => {
     win?.setIcon(windowIcon());
