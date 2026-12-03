@@ -74,3 +74,42 @@ describe("new-device email", () => {
     assert.ok(!message.html.includes("<b>Gael</b>"));
   });
 });
+
+describe("account deletion and admin routes", () => {
+  it("requires a bearer token to delete an account", async () => {
+    const res = await request(app)
+      .delete("/api/v1/auth/account")
+      .send({ confirm: "DELETE" });
+
+    assert.equal(res.status, 401);
+  });
+
+  it("requires a bearer token for admin routes", async () => {
+    for (const [method, path] of [
+      ["get", "/users"],
+      ["get", "/security-events/verify"],
+      ["delete", "/users/7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+    ]) {
+      const res = await request(app)[method](`/api/v1/admin${path}`);
+      assert.equal(res.status, 401, path);
+    }
+  });
+
+  const deleted = (by) =>
+    renderEmail({
+      template: "account-deleted",
+      to: "a@shop.com",
+      variables: { name: "<b>Gael</b>", by, time: "3 Dec 2026, 10:00 GMT+2" },
+    });
+
+  it("explains who deleted the account and escapes HTML", () => {
+    const self = deleted("self");
+    assert.equal(self.subject, "Your SokoFlow account was deleted");
+    assert.match(self.text, /at your request/);
+    assert.ok(self.html.includes("&lt;b&gt;Gael&lt;/b&gt;"));
+    assert.ok(!self.html.includes("<b>Gael</b>"));
+
+    assert.match(deleted("admin").text, /by a SokoFlow administrator/);
+    assert.throws(() => deleted("someone"), /Invalid account-deleted/);
+  });
+});

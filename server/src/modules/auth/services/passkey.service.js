@@ -9,7 +9,14 @@ const { AppError, NotFoundError } = require("../../../errors");
 const { enqueue } = require("../../../queues");
 const JOB_NAMES = require("../../../queues/jobNames");
 const { formatTime, formatLocation } = require("./session.service");
+const { recordEvent } = require("../../security/security.service");
 const config = require("../auth.config");
+
+const noPasskeys = () =>
+  new AppError("Add a passkey first", {
+    statusCode: 400,
+    code: "PASSKEY_NOT_FOUND",
+  });
 
 const passkeySelect = {
   id: true,
@@ -186,6 +193,12 @@ async function finishRegistration(
     select: { id: true, name: true, email: true },
   });
   logger.info({ userId, passkeyId: passkey.id }, "Passkey added");
+  await recordEvent("authn_passkey_added", {
+    userId,
+    context,
+    target: { type: "passkey", id: passkey.id },
+    metadata: { name: passkey.deviceName },
+  });
   await queuePasskeyEmail(user, "added", passkey.deviceName, context, now);
   return toPasskey(passkey);
 }
@@ -213,6 +226,12 @@ async function deletePasskey(userId, passkeyId, context) {
 
   await prisma.passkey.deleteMany({ where: { id: passkey.id, userId } });
   logger.info({ userId, passkeyId }, "Passkey removed");
+  await recordEvent("authn_passkey_removed", {
+    userId,
+    context,
+    target: { type: "passkey", id: passkey.id },
+    metadata: { name: passkey.deviceName },
+  });
   await queuePasskeyEmail(
     passkey.user,
     "removed",
@@ -228,10 +247,19 @@ async function startLogin() {
   return { challengeId, options };
 }
 
-async function finishLogin({ challengeId, response }) {
+async function finishLogin({ challengeId, response }, context = {}) {
   const prisma = getPrisma();
+  const failed = async (userId) => {
+    await recordEvent("authn_login_fail", {
+      userId,
+      context,
+      metadata: { method: "PASSKEY", reason: "PASSKEY_AUTH_FAILED" },
+    });
+    return webauthn.authenticationFailed();
+  };
+
   const expected = await takeChallenge(challengeId, "AUTHENTICATION");
-  if (!expected) throw webauthn.authenticationFailed();
+  if (!expected) throw await failed();
 
   const passkey = await prisma.passkey.findUnique({
     where: { credentialId: response.id },
@@ -253,18 +281,27 @@ async function finishLogin({ challengeId, response }) {
     },
   });
   const userHandle = response.response.userHandle;
-  if (!passkey || (userHandle && userHandle !== passkey.user.webauthnUserId)) {
-    throw webauthn.authenticationFailed();
+  if (!passkey) throw await failed();
+  if (userHandle && userHandle !== passkey.user.webauthnUserId) {
+    throw await failed(passkey.user.id);
   }
 
-  const { newCounter, backedUp } = await webauthn.verifyAuthentication(
-    response,
-    expected,
-    passkey,
-  );
+  let verified;
+  try {
+    verified = await webauthn.verifyAuthentication(response, expected, passkey);
+  } catch (err) {
+    if (err.code === "PASSKEY_AUTH_FAILED") throw await failed(passkey.user.id);
+    throw err;
+  }
+  const { newCounter, backedUp } = verified;
 
   const { id, name, email, status } = passkey.user;
   if (status !== "ACTIVE") {
+    await recordEvent("authn_login_blocked", {
+      userId: id,
+      context,
+      metadata: { method: "PASSKEY", reason: "ACCOUNT_SUSPENDED" },
+    });
     throw new AppError("This account is suspended", {
       statusCode: 403,
       code: "ACCOUNT_SUSPENDED",
@@ -278,6 +315,70 @@ async function finishLogin({ challengeId, response }) {
   return { id, name, email, status };
 }
 
+async function userAuthenticationOptions(userId) {
+  const passkeys = await getPrisma().passkey.findMany({
+    where: { userId },
+    select: { credentialId: true, transports: true },
+  });
+  if (passkeys.length === 0) throw noPasskeys();
+  return await webauthn.authenticationOptions({ allow: passkeys });
+}
+
+async function verifyUserPasskey(userId, response, expectedChallenge) {
+  const prisma = getPrisma();
+  const passkey = await prisma.passkey.findUnique({
+    where: { credentialId: response.id },
+    select: {
+      id: true,
+      userId: true,
+      credentialId: true,
+      publicKey: true,
+      counter: true,
+      transports: true,
+    },
+  });
+  if (!passkey || passkey.userId !== userId) {
+    throw webauthn.verificationFailed();
+  }
+
+  let verified;
+  try {
+    verified = await webauthn.verifyAuthentication(
+      response,
+      expectedChallenge,
+      passkey,
+    );
+  } catch (err) {
+    if (err.code === "PASSKEY_AUTH_FAILED") throw webauthn.verificationFailed();
+    throw err;
+  }
+
+  await prisma.passkey.update({
+    where: { id: passkey.id },
+    data: {
+      counter: BigInt(verified.newCounter),
+      backedUp: verified.backedUp,
+      lastUsedAt: new Date(),
+    },
+  });
+}
+
+async function startReauthentication(userId) {
+  const options = await userAuthenticationOptions(userId);
+  const challengeId = await saveChallenge(
+    "REAUTHENTICATION",
+    options.challenge,
+    userId,
+  );
+  return { challengeId, options };
+}
+
+async function finishReauthentication(userId, { challengeId, response }) {
+  const expected = await takeChallenge(challengeId, "REAUTHENTICATION", userId);
+  if (!expected) throw webauthn.verificationFailed();
+  await verifyUserPasskey(userId, response, expected);
+}
+
 module.exports = {
   startRegistration,
   finishRegistration,
@@ -285,4 +386,8 @@ module.exports = {
   deletePasskey,
   startLogin,
   finishLogin,
+  userAuthenticationOptions,
+  verifyUserPasskey,
+  startReauthentication,
+  finishReauthentication,
 };

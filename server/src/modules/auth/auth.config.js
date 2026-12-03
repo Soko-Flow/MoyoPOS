@@ -39,4 +39,8 @@ module.exports = {
   mfaIssuer: env.AUTH_MFA_ISSUER,
   mfaLoginTtlSeconds: env.AUTH_MFA_LOGIN_TTL_SECONDS,
   recoveryCodeCount: 10,
+  reauthMaxAgeSeconds: env.AUTH_REAUTH_MAX_AGE_SECONDS,
+  approvalTtlSeconds: env.AUTH_APPROVAL_TTL_SECONDS,
+  activityDays: env.AUTH_ACTIVITY_DAYS,
+  securityEventRetentionDays: env.SECURITY_EVENT_RETENTION_DAYS,
 };

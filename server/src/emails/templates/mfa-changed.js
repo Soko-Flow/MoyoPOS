@@ -38,6 +38,12 @@ const copy = {
     title: "Backup code used",
     message: "A backup code was used to sign in to your SokoFlow account.",
   },
+  "reset-by-admin": {
+    subject: "Two-factor sign-in was turned off",
+    title: "Two-factor sign-in reset",
+    message:
+      "A SokoFlow administrator turned off two-factor sign-in on your account and removed your backup codes. Turn it on again from your security settings.",
+  },
 };
 
 const variablesSchema = z.object({

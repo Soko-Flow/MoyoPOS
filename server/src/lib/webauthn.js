@@ -22,6 +22,12 @@ const authenticationFailed = () =>
     code: "PASSKEY_AUTH_FAILED",
   });
 
+const verificationFailed = () =>
+  new AppError("We couldn't check this passkey. Please try again.", {
+    statusCode: 400,
+    code: "PASSKEY_VERIFICATION_FAILED",
+  });
+
 function relyingParty() {
   if (!env.PASSKEY_RP_ID || env.PASSKEY_ORIGINS.length === 0) {
     throw new AppError("Passkeys are not configured", {
@@ -83,12 +89,18 @@ async function verifyRegistration(response, expectedChallenge) {
   };
 }
 
-async function authenticationOptions() {
+async function authenticationOptions({ allow } = {}) {
   const { rpID } = relyingParty();
   return await generateAuthenticationOptions({
     rpID,
     timeout,
     userVerification: "required",
+    ...(allow && {
+      allowCredentials: allow.map(({ credentialId, transports }) => ({
+        id: credentialId,
+        transports,
+      })),
+    }),
   });
 }
 
@@ -128,4 +140,5 @@ module.exports = {
   verifyAuthentication,
   registrationFailed,
   authenticationFailed,
+  verificationFailed,
 };

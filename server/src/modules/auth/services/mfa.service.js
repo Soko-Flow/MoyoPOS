@@ -21,6 +21,7 @@ const {
   isRecoveryCodeShape,
   hashRecoveryCode,
 } = require("../utils/recoveryCodes");
+const { recordEvent } = require("../../security/security.service");
 const config = require("../auth.config");
 
 const APP = "AUTHENTICATOR_APP";
@@ -191,7 +192,23 @@ async function verifyFactor(userId, method, code) {
   await consumeChallenge(prisma, challengeId, new Date());
 }
 
-async function startMfaLogin(user, authMethod) {
+// verifyFactor for a step-up proof: a wrong code is recorded before it throws.
+async function proveFactor(userId, { method, code }, context = {}) {
+  try {
+    await verifyFactor(userId, method, code);
+  } catch (err) {
+    if (err.code === "INVALID_CODE") {
+      await recordEvent("authn_mfa_fail", {
+        userId,
+        context,
+        metadata: { method },
+      });
+    }
+    throw err;
+  }
+}
+
+async function startMfaLogin(user, authMethod, context = {}) {
   const prisma = getPrisma();
   const methods = await enabledMethods(prisma, user.id);
   if (methods.length === 0) return null;
@@ -215,6 +232,12 @@ async function startMfaLogin(user, authMethod) {
       ? await sendEmailCode(user)
       : false;
 
+  await recordEvent("authn_mfa_challenge", {
+    userId: user.id,
+    context,
+    metadata: { method: authMethod, methods },
+  });
+
   return {
     mfaRequired: true,
     mfaToken,
@@ -231,6 +254,7 @@ async function findPendingLogin(db, mfaToken) {
       id: true,
       userId: true,
       authMethod: true,
+      attempts: true,
       expiresAt: true,
       consumedAt: true,
     },
@@ -263,7 +287,14 @@ async function completeMfaLogin({ mfaToken, method, code }, context) {
   });
   if (counted.count === 0) throw mfaTokenInvalid();
 
-  await verifyFactor(login.userId, method, code);
+  try {
+    await proveFactor(login.userId, { method, code }, context);
+  } catch (err) {
+    if (login.attempts + 1 >= config.otpMaxAttempts) {
+      await recordEvent("authn_mfa_lock", { userId: login.userId, context });
+    }
+    throw err;
+  }
 
   const consumed = await prisma.mfaLogin.updateMany({
     where: { id: login.id, consumedAt: null },
@@ -280,6 +311,11 @@ async function completeMfaLogin({ mfaToken, method, code }, context) {
   if (method !== RECOVERY) return { user, authMethod: login.authMethod };
 
   const remaining = await remainingRecoveryCodes(prisma, user.id);
+  await recordEvent("authn_recovery_code_used", {
+    userId: user.id,
+    context,
+    metadata: { remaining },
+  });
   await notify(user.id, "code-used", context, remaining);
   return {
     user,
@@ -372,6 +408,11 @@ async function enableAuthenticator(userId, { code }, context) {
     lastUsedStep: step,
   });
   logger.info({ userId }, "Authenticator app enabled");
+  await recordEvent("authn_mfa_enabled", {
+    userId,
+    context,
+    metadata: { method: APP },
+  });
   await notify(userId, "app-enabled", context);
   return { enabled: true, recoveryCodes };
 }
@@ -395,6 +436,11 @@ async function enableEmail(userId, { code }, context) {
 
   const recoveryCodes = await activateMethod(userId, EMAIL, {});
   logger.info({ userId }, "Email 2FA enabled");
+  await recordEvent("authn_mfa_enabled", {
+    userId,
+    context,
+    metadata: { method: EMAIL },
+  });
   await notify(userId, "email-enabled", context);
   return { enabled: true, recoveryCodes };
 }
@@ -402,7 +448,7 @@ async function enableEmail(userId, { code }, context) {
 async function disableMethod(userId, type, proof, context) {
   const prisma = getPrisma();
   if (!(await isEnabled(prisma, userId, type))) throw notEnabled();
-  await verifyFactor(userId, proof.method, proof.code);
+  await proveFactor(userId, proof, context);
 
   const remaining = await prisma.$transaction(async (tx) => {
     await tx.userMfaMethod.updateMany({
@@ -421,6 +467,11 @@ async function disableMethod(userId, type, proof, context) {
   });
 
   logger.info({ userId, type, remaining }, "2FA method disabled");
+  await recordEvent("authn_mfa_disabled", {
+    userId,
+    context,
+    metadata: { method: type },
+  });
   await notify(
     userId,
     type === APP ? "app-disabled" : "email-disabled",
@@ -437,13 +488,27 @@ async function regenerateRecoveryCodes(userId, proof, context) {
       code: "MFA_NOT_ENABLED",
     });
   }
-  await verifyFactor(userId, proof.method, proof.code);
+  await proveFactor(userId, proof, context);
 
   const recoveryCodes = await prisma.$transaction((tx) =>
     replaceRecoveryCodes(tx, userId),
   );
+  await recordEvent("authn_recovery_codes_regenerated", { userId, context });
   await notify(userId, "codes-regenerated", context);
   return { recoveryCodes };
+}
+
+async function resetAllMethods(tx, userId) {
+  const { count } = await tx.userMfaMethod.updateMany({
+    where: { userId, ...enabledWhere },
+    data: {
+      disabledAt: new Date(),
+      secretCiphertext: null,
+      lastUsedStep: null,
+    },
+  });
+  await tx.recoveryCode.deleteMany({ where: { userId } });
+  return count;
 }
 
 module.exports = {
@@ -457,4 +522,11 @@ module.exports = {
   enableEmail,
   disableMethod,
   regenerateRecoveryCodes,
+  proveFactor,
+  verifyFactor,
+  resetAllMethods,
+  notifyChange: notify,
+  isEnabled: (userId, type) => isEnabled(getPrisma(), userId, type),
+  remainingRecoveryCodes: (userId) =>
+    remainingRecoveryCodes(getPrisma(), userId),
 };

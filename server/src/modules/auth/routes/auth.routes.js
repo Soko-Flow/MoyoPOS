@@ -7,10 +7,12 @@ const {
   userLimiter,
   passwordChangeLimiter,
   mfaLimiter,
+  reauthLimiter,
 } = require("../../../middleware/security");
 const schema = require("../auth.schema");
 const controller = require("../controllers/auth.controller");
 const authenticate = require("../../../middleware/authenticate");
+const requireRecentAuth = require("../../../middleware/requireRecentAuth");
 
 const router = Router();
 
@@ -47,6 +49,7 @@ router.delete(
   "/sessions",
   authenticate,
   userLimiter,
+  requireRecentAuth(),
   controller.revokeOtherSessions,
 );
 router.delete(
@@ -97,6 +100,7 @@ router.post(
   "/passkeys/register/options",
   authenticate,
   userLimiter,
+  requireRecentAuth(),
   controller.passkeyRegisterOptions,
 );
 router.post(
@@ -110,6 +114,7 @@ router.delete(
   "/passkeys/:id",
   authenticate,
   userLimiter,
+  requireRecentAuth(),
   validate(schema.passkeyParams),
   controller.deletePasskey,
 );
@@ -132,6 +137,7 @@ router.post(
   "/mfa/authenticator/setup",
   authenticate,
   userLimiter,
+  requireRecentAuth(),
   controller.mfaAuthenticatorSetup,
 );
 router.post(
@@ -158,6 +164,7 @@ router.post(
   "/mfa/email/enable",
   authenticate,
   mfaLimiter,
+  requireRecentAuth(),
   validate(schema.mfaEnable),
   controller.mfaEmailEnable,
 );
@@ -174,6 +181,66 @@ router.post(
   mfaLimiter,
   validate(schema.mfaProof),
   controller.mfaRecoveryCodes,
+);
+
+router.get("/reauth", authenticate, userLimiter, controller.reauthMethods);
+router.post(
+  "/reauth/email",
+  authenticate,
+  userLimiter,
+  controller.reauthEmailCode,
+);
+router.post(
+  "/reauth/passkey/options",
+  authenticate,
+  userLimiter,
+  controller.reauthPasskeyOptions,
+);
+router.post(
+  "/reauth",
+  authenticate,
+  reauthLimiter,
+  validate(schema.reauth),
+  controller.reauth,
+);
+
+router.delete(
+  "/account",
+  authenticate,
+  userLimiter,
+  requireRecentAuth(),
+  validate(schema.deleteAccount),
+  controller.deleteAccount,
+);
+
+router.get(
+  "/activity",
+  authenticate,
+  userLimiter,
+  validate(schema.activity),
+  controller.activity,
+);
+
+router.get(
+  "/approvals/:id",
+  authenticate,
+  userLimiter,
+  validate(schema.approvalParams),
+  controller.getApproval,
+);
+router.post(
+  "/approvals/:id/passkey/options",
+  authenticate,
+  userLimiter,
+  validate(schema.approvalParams),
+  controller.approvalPasskeyOptions,
+);
+router.post(
+  "/approvals/:id/approve",
+  authenticate,
+  mfaLimiter,
+  validate(schema.approve),
+  controller.approve,
 );
 
 module.exports = router;

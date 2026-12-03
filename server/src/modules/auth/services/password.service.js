@@ -22,6 +22,7 @@ const {
   formatTime,
   formatLocation,
 } = require("./session.service");
+const { recordEvent } = require("../../security/security.service");
 
 const PURPOSE = "PASSWORD_RESET";
 
@@ -59,7 +60,7 @@ async function queuePasswordChangedEmail(user, action, { ip }, now) {
   }
 }
 
-async function requestPasswordReset({ email }) {
+async function requestPasswordReset({ email }, context = {}) {
   const prisma = getPrisma();
 
   const issued = await prisma.$transaction(async (tx) => {
@@ -75,7 +76,13 @@ async function requestPasswordReset({ email }) {
     );
   });
 
-  if (issued) await queueCodeEmail({ ...issued, email, purpose: PURPOSE });
+  if (issued) {
+    await queueCodeEmail({ ...issued, email, purpose: PURPOSE });
+    await recordEvent("authn_password_reset_request", {
+      userId: issued.userId,
+      context,
+    });
+  }
   return FORGOT_RESPONSE;
 }
 
@@ -99,6 +106,11 @@ async function resetPassword({ email, code, newPassword }, context) {
   });
 
   await queuePasswordChangedEmail(user, "reset", context, now);
+  await recordEvent("authn_password_reset", {
+    userId: user.id,
+    context,
+    metadata: { revokedSessions: revoked },
+  });
   logger.info({ userId: user.id, revokedSessions: revoked }, "Password reset");
 
   return RESET_RESPONSE;
@@ -118,6 +130,7 @@ async function changePassword(
   if (!user) throw new UnauthorizedError();
 
   if (!(await checkPassword(currentPassword, user.passwordHash))) {
+    await recordEvent("authn_password_change_fail", { userId, context });
     throw new AppError("Current password is incorrect", {
       statusCode: 400,
       code: "INVALID_PASSWORD",
@@ -146,6 +159,11 @@ async function changePassword(
   });
 
   await queuePasswordChangedEmail(user, "changed", context, now);
+  await recordEvent("authn_password_change", {
+    userId: user.id,
+    context,
+    metadata: { revokedSessions: revoked },
+  });
   logger.info(
     { userId: user.id, revokedSessions: revoked },
     "Password changed",

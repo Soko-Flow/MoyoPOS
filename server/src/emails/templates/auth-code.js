@@ -23,6 +23,12 @@ const purposeCopy = {
     subject: "Reset your SokoFlow password",
     message: "Use this code to reset your SokoFlow password.",
   },
+  REAUTH: {
+    heading: "Confirm it's you",
+    subject: "Confirm it's you on SokoFlow",
+    message:
+      "Use this code to confirm it's you before changing your security settings.",
+  },
 };
 
 const variablesSchema = z.object({

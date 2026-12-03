@@ -5,6 +5,7 @@ const {
   password,
   optionalText,
   idParams,
+  pagination,
 } = require("../../utils/validators");
 
 const otpCode = z
@@ -164,4 +165,48 @@ exports.mfaEnable = z.object({
 
 exports.mfaProof = z.object({
   body: z.object({ method: mfaMethod, code: mfaCode }).strict(),
+});
+
+const passkeyProof = z
+  .object({
+    method: z.literal("PASSKEY"),
+    challengeId: z.string().uuid(),
+    response: authenticationResponse,
+  })
+  .strict();
+
+exports.reauth = z.object({
+  body: z.discriminatedUnion("method", [
+    z
+      .object({
+        method: z.literal("PASSWORD"),
+        password: z.string().min(1).max(128),
+      })
+      .strict(),
+    passkeyProof,
+    z.object({ method: mfaMethod, code: mfaCode }).strict(),
+  ]),
+});
+
+exports.activity = z.object({ query: z.object(pagination) });
+
+exports.deleteAccount = z.object({
+  body: z
+    .object({
+      confirm: z.literal("DELETE", {
+        error: 'Type "DELETE" to confirm',
+      }),
+    })
+    .strict(),
+});
+
+exports.approvalParams = idParams;
+
+exports.approve = idParams.extend({
+  body: z.discriminatedUnion("method", [
+    passkeyProof.omit({ challengeId: true }),
+    z
+      .object({ method: z.literal("AUTHENTICATOR_APP"), code: otpCode })
+      .strict(),
+  ]),
 });

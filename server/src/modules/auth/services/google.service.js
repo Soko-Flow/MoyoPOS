@@ -3,6 +3,7 @@ const google = require("../../../lib/google");
 const { isUniqueViolation } = require("../../../lib/prismaErrors");
 const logger = require("../../../lib/logger").child({ module: "google-auth" });
 const { AppError } = require("../../../errors");
+const { recordEvent } = require("../../security/security.service");
 
 const PROVIDER = "GOOGLE";
 const userSelect = { id: true, name: true, email: true, status: true };
@@ -60,12 +61,22 @@ async function findOrCreateUser({ sub, email, name }) {
   });
 }
 
-async function signInWithGoogle({ code, codeVerifier, redirectUri }) {
-  const profile = await google.exchangeCode({
-    code,
-    codeVerifier,
-    redirectUri,
-  });
+async function signInWithGoogle(
+  { code, codeVerifier, redirectUri },
+  context = {},
+) {
+  let profile;
+  try {
+    profile = await google.exchangeCode({ code, codeVerifier, redirectUri });
+  } catch (err) {
+    if (err instanceof AppError && err.statusCode < 500) {
+      await recordEvent("authn_login_fail", {
+        context,
+        metadata: { method: PROVIDER, reason: err.code },
+      });
+    }
+    throw err;
+  }
 
   let result;
   try {
@@ -75,7 +86,27 @@ async function signInWithGoogle({ code, codeVerifier, redirectUri }) {
     result = await findOrCreateUser(profile);
   }
 
+  const userId = result.user.id;
+  if (result.isNewUser) {
+    await recordEvent("user_created", {
+      userId,
+      context,
+      metadata: { method: PROVIDER },
+    });
+  } else if (result.linked) {
+    await recordEvent("authn_oauth_linked", {
+      userId,
+      context,
+      metadata: { provider: PROVIDER },
+    });
+  }
+
   if (result.user.status !== "ACTIVE") {
+    await recordEvent("authn_login_blocked", {
+      userId,
+      context,
+      metadata: { method: PROVIDER, reason: "ACCOUNT_SUSPENDED" },
+    });
     throw new AppError("This account is suspended", {
       statusCode: 403,
       code: "ACCOUNT_SUSPENDED",

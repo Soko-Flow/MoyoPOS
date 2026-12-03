@@ -38,11 +38,24 @@ enum EmailChallengePurpose {
   EMAIL_VERIFICATION
   LOGIN_MFA
   PASSWORD_RESET
+  REAUTHENTICATION
 }
 
 enum WebAuthnChallengePurpose {
   REGISTRATION
   AUTHENTICATION
+  REAUTHENTICATION
+}
+
+enum SecurityEventLevel {
+  INFO
+  WARN
+  CRITICAL
+}
+
+enum SecurityEventOutcome {
+  SUCCESS
+  FAILURE
 }
 
 // =============================== MODELS ========================
@@ -69,6 +82,7 @@ model User {
   devices            UserDevice[]
   webauthnChallenges WebAuthnChallenge[]
   mfaLogins          MfaLogin[]
+  actionApprovals    ActionApproval[]
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -185,21 +199,22 @@ model RecoveryCode {
 }
 
 model AuthSession {
-  id            String            @id @default(uuid())
-  userId        String
-  authMethod    SessionAuthMethod
-  deviceName    String?
-  deviceId      String?
-  ipAddress     String?
-  userAgent     String?
-  country       String?
-  city          String?
-  mfaVerifiedAt DateTime?
-  lastSeenAt    DateTime          @default(now())
-  expiresAt     DateTime
-  revokedAt     DateTime?
-  revokeReason  String?
-  createdAt     DateTime          @default(now())
+  id              String            @id @default(uuid())
+  userId          String
+  authMethod      SessionAuthMethod
+  deviceName      String?
+  deviceId        String?
+  ipAddress       String?
+  userAgent       String?
+  country         String?
+  city            String?
+  mfaVerifiedAt   DateTime?
+  authenticatedAt DateTime          @default(now())
+  lastSeenAt      DateTime          @default(now())
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  revokeReason    String?
+  createdAt       DateTime          @default(now())
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   refreshTokens RefreshToken[]
@@ -260,4 +275,58 @@ model MfaLogin {
   @@index([userId])
   @@index([expiresAt])
   @@map("mfa_logins")
+}
+
+model SecurityEvent {
+  id          String               @id @default(uuid())
+  seq         BigInt               @unique @default(autoincrement())
+  event       String
+  level       SecurityEventLevel
+  outcome     SecurityEventOutcome
+  userId      String?
+  actorUserId String?
+  sessionId   String?
+  deviceId    String?
+  deviceName  String?
+  subjectHash String?
+  ipAddress   String?
+  userAgent   String?
+  country     String?
+  city        String?
+  requestId   String?
+  targetType  String?
+  targetId    String?
+  metadata    Json?
+  occurredAt  DateTime             @default(now())
+  prevHash    String?
+  hash        String?
+
+  @@index([userId, occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([event, occurredAt])
+  @@index([subjectHash, occurredAt])
+  @@index([occurredAt])
+  @@map("security_events")
+}
+
+model ActionApproval {
+  id           String    @id @default(uuid())
+  userId       String
+  sessionId    String
+  action       String
+  payloadHash  String
+  summary      Json
+  challenge    String?
+  attempts     Int       @default(0)
+  expiresAt    DateTime
+  approvedAt   DateTime?
+  approvedWith String?
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("action_approvals")
 }
