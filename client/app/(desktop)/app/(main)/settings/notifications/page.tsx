@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { notificationsApi } from "@/lib/api";
 import type {
   DeviceNotificationSettings,
+  MarketingConsent,
   NotificationCategory,
   NotificationChannel,
   NotificationPreference,
@@ -55,11 +56,16 @@ export default function NotificationSettingsPage() {
   const [device, setDevice] = useState<DeviceNotificationSettings | null>(null);
   const [deviceUnavailable, setDeviceUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [marketing, setMarketing] = useState<MarketingConsent | null>(null);
 
   useEffect(() => {
     notificationsApi
       .preferences()
       .then(setPrefs)
+      .catch((err) => setError(messageFor(err)));
+    notificationsApi
+      .marketing()
+      .then(setMarketing)
       .catch((err) => setError(messageFor(err)));
     notificationsApi
       .deviceSettings()
@@ -95,6 +101,20 @@ export default function NotificationSettingsPage() {
       notificationsApi
         .preferences()
         .then(setPrefs)
+        .catch(() => undefined);
+    }
+  }
+
+  async function toggleMarketing(subscribed: boolean) {
+    setMarketing((current) => (current ? { ...current, subscribed } : current));
+    try {
+      setMarketing(await notificationsApi.setMarketing(subscribed));
+      setError(null);
+    } catch (err) {
+      setError(messageFor(err));
+      notificationsApi
+        .marketing()
+        .then(setMarketing)
         .catch(() => undefined);
     }
   }
@@ -177,6 +197,31 @@ export default function NotificationSettingsPage() {
               </div>
             </div>
           ))
+        )}
+      </Section>
+
+      <Section
+        title="News and offers"
+        description="Marketing email. Off unless you turn it on."
+      >
+        {marketing === null ? (
+          <div className="p-4">
+            <Skeleton className="h-12" />
+          </div>
+        ) : (
+          <Row
+            label="Product news and offers by email"
+            description={
+              marketing.deliverable
+                ? "New features, tips and offers. Every email has an unsubscribe link."
+                : "We stopped emailing this address after a bounce or a spam report. Contact support to fix it."
+            }
+          >
+            <Switch
+              checked={marketing.subscribed}
+              onCheckedChange={(subscribed) => void toggleMarketing(subscribed)}
+            />
+          </Row>
         )}
       </Section>
 

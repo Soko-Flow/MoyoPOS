@@ -5,6 +5,7 @@ import type {
   ApiEnvelope,
   AppNotification,
   DeviceNotificationSettings,
+  MarketingConsent,
   NotificationPreference,
   NotificationPreferenceChange,
   PageMeta,
@@ -72,4 +73,11 @@ export const notificationsApi = {
 
   testToast: (): Promise<boolean> =>
     viaBridge((b) => b.notifications.testToast()),
+
+  marketing: async (): Promise<MarketingConsent> =>
+    (await api.get<ApiEnvelope<MarketingConsent>>(E.marketing)).data.data,
+
+  setMarketing: async (subscribed: boolean): Promise<MarketingConsent> =>
+    (await api.put<ApiEnvelope<MarketingConsent>>(E.marketing, { subscribed }))
+      .data.data,
 };

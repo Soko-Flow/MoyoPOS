@@ -63,8 +63,9 @@ const globalLimiter = limiter("global", {
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   limit: env.RATE_LIMIT_MAX,
   skip: (req) =>
-    (req.method === "GET" || req.method === "HEAD") &&
-    (req.path === "/health" || req.path === "/ready"),
+    ((req.method === "GET" || req.method === "HEAD") &&
+      (req.path === "/health" || req.path === "/ready")) ||
+    (req.method === "POST" && req.path === "/api/v1/webhooks/ses"),
 });
 
 const userLimiter = limiter("user", {

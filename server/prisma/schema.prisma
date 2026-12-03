@@ -77,6 +77,25 @@ enum NotificationPriority {
   HIGH
 }
 
+enum MarketingStatus {
+  SUBSCRIBED
+  UNSUBSCRIBED
+}
+
+enum MarketingConsentSource {
+  SIGNUP
+  SETTINGS
+  UNSUBSCRIBE_LINK
+  COMPLAINT
+  ADMIN
+}
+
+enum EmailSuppressionReason {
+  HARD_BOUNCE
+  COMPLAINT
+  MANUAL
+}
+
 // =============================== MODELS ========================
 
 model User {
@@ -104,6 +123,7 @@ model User {
   actionApprovals         ActionApproval[]
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
+  marketingConsent        MarketingConsent?
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -385,4 +405,42 @@ model NotificationPreference {
 
   @@id([userId, category, channel])
   @@map("notification_preferences")
+}
+
+model MarketingConsent {
+  userId    String                 @id
+  status    MarketingStatus
+  source    MarketingConsentSource
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("marketing_consents")
+}
+
+model MarketingConsentEvent {
+  id         String                 @id @default(uuid())
+  userId     String
+  emailHash  String
+  status     MarketingStatus
+  source     MarketingConsentSource
+  wording    String?
+  ipAddress  String?
+  userAgent  String?
+  occurredAt DateTime               @default(now())
+
+  @@index([userId, occurredAt])
+  @@index([emailHash])
+  @@map("marketing_consent_events")
+}
+
+model EmailSuppression {
+  emailHash String                 @id
+  reason    EmailSuppressionReason
+  detail    String?
+  createdAt DateTime               @default(now())
+
+  @@map("email_suppressions")
 }

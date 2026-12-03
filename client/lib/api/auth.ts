@@ -40,7 +40,6 @@ async function turnstileHeaders(action: TurnstileAction) {
 }
 
 export const authApi = {
-
   login: (email: string, password: string): Promise<SignInResult> =>
     viaBridge((b) => b.auth.login({ email, password })),
 
@@ -74,6 +73,7 @@ export const authApi = {
     name: string;
     email: string;
     password: string;
+    marketingOptIn?: boolean;
   }): Promise<{ message: string }> =>
     unwrap(
       api.post<ApiEnvelope<{ message: string }>>(E.register, body, {
@@ -155,7 +155,9 @@ export const authApi = {
     ),
 
   disableEmailMfa: (proof: MfaProof): Promise<{ enabled: boolean }> =>
-    unwrap(api.post<ApiEnvelope<{ enabled: boolean }>>(E.mfaEmailDisable, proof)),
+    unwrap(
+      api.post<ApiEnvelope<{ enabled: boolean }>>(E.mfaEmailDisable, proof),
+    ),
 
   regenerateRecoveryCodes: (
     proof: MfaProof,

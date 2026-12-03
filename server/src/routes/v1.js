@@ -9,5 +9,7 @@ router.use(
   "/notifications",
   require("../modules/notifications/notifications.routes"),
 );
+router.use("/email", require("../modules/marketing/email.routes"));
+router.use("/webhooks", require("../modules/marketing/webhooks.routes"));
 
 module.exports = router;

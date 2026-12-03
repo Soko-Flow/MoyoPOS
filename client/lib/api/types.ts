@@ -181,3 +181,9 @@ export type NotificationStreamEvent =
   | { kind: "removed"; id: string };
 
 export type NotificationOpenTarget = { id: string; link: string | null };
+
+export type MarketingConsent = {
+  subscribed: boolean;
+  updatedAt: string | null;
+  deliverable: boolean;
+};

@@ -43,6 +43,7 @@ export const ENDPOINTS = {
     reauthEmail: "/auth/reauth/email",
   },
   notifications: {
+    marketing: "/notifications/marketing",
     list: "/notifications",
     unreadCount: "/notifications/unread-count",
     readAll: "/notifications/read-all",

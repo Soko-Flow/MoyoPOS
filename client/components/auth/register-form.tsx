@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeftIcon, CheckIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import {
   BrowserWaitHint,
@@ -56,6 +57,7 @@ export function RegisterForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [pending, setPending] = useState<"google" | "submit" | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   function goTo(next: Step) {
     setErrors({});
@@ -114,7 +116,12 @@ export function RegisterForm() {
 
     setPending("submit");
     try {
-      await authApi.register({ name: trimmedName, email, password });
+      await authApi.register({
+        name: trimmedName,
+        email,
+        password,
+        marketingOptIn,
+      });
       setPassword("");
       setPendingVerification({ kind: "email", email, codeSentAt: Date.now() });
       router.push("/app/verify/");
@@ -268,6 +275,17 @@ export function RegisterForm() {
                 </FieldDescription>
               )}
             </Field>
+
+            <label className="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
+              <Checkbox
+                className="mt-0.5"
+                checked={marketingOptIn}
+                onCheckedChange={(checked) => setMarketingOptIn(checked)}
+                disabled={pending !== null}
+              />
+              Send me product news and offers from MarketFlow by email. I can
+              unsubscribe at any time.
+            </label>
           </div>
         ) : null}
 

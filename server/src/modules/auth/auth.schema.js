@@ -25,7 +25,14 @@ const device = z
 const refreshToken = z.string().regex(/^[\w-]{43}$/, "Invalid refresh token");
 
 exports.register = z.object({
-  body: z.object({ name: text(100), email, password }).strict(),
+  body: z
+    .object({
+      name: text(100),
+      email,
+      password,
+      marketingOptIn: z.boolean().default(false),
+    })
+    .strict(),
 });
 
 exports.verifyEmail = z.object({

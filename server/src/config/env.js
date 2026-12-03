@@ -136,6 +136,25 @@ const schema = z.object({
     .positive()
     .default(5),
   NOTIFICATION_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).default(25),
+
+  PUBLIC_API_URL: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().url().optional(),
+  ),
+  MARKETING_UNSUBSCRIBE_SECRET: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().min(32, "Use at least 32 characters").optional(),
+  ),
+  SES_SNS_TOPIC_ARN: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z
+      .string()
+      .regex(
+        /^arn:aws[a-z-]*:sns:[a-z0-9-]+:\d{12}:[\w-]{1,256}$/,
+        "Invalid SNS topic ARN",
+      )
+      .optional(),
+  ),
 });
 
 const result = schema.safeParse(process.env);
