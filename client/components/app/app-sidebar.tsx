@@ -31,9 +31,9 @@ import { useQuickSearch } from "./quick-search";
 const SETTINGS = [
   { label: "General", href: "/app/settings/" },
   { label: "Security", href: "/app/settings/security/" },
+  { label: "Notifications", href: "/app/settings/notifications/" },
 ] as const;
 
-/** "/app/settings/security/" → "/app/settings/security" */
 const clean = (path: string) => path.replace(/\/+$/, "");
 
 export function AppSidebar() {
@@ -46,7 +46,9 @@ export function AppSidebar() {
       <SidebarHeader className="gap-3 p-3">
         <Link href="/app/" className="flex h-10 items-center gap-2.5 px-1">
           <Logo size={28} />
-          <span className="text-sm font-semibold tracking-tight">MarketFlow</span>
+          <span className="text-sm font-semibold tracking-tight">
+            MarketFlow
+          </span>
         </Link>
 
         <button

@@ -16,6 +16,12 @@ import { getDevice } from "./device";
 import { API_URL } from "./config";
 import { registerAuthIpc } from "./api/auth-ipc";
 import { initSession } from "./api/session";
+import {
+  initNotifications,
+  refreshTrayIcon,
+  shouldHideOnClose,
+} from "./notifications/manager";
+import { registerNotificationsIpc } from "./notifications/ipc";
 
 const isDev = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:3000";
@@ -64,7 +70,19 @@ if (!app.requestSingleInstanceLock()) {
 
 let win: BrowserWindow | null = null;
 
-// Node gives custom schemes an origin of "null", so compare protocol and host instead.
+let startHidden = process.argv.includes("--hidden");
+let quitting = false;
+
+function showWindow(): void {
+  if (!win) {
+    createWindow();
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
 function isAppUrl(raw: string): boolean {
   try {
     const url = new URL(raw);
@@ -78,9 +96,7 @@ function isAppUrl(raw: string): boolean {
 function openExternalSafe(raw: string): void {
   try {
     if (new URL(raw).protocol === "https:") void shell.openExternal(raw);
-  } catch {
-    // ignore malformed URLs
-  }
+  } catch {}
 }
 
 async function fileExists(file: string): Promise<boolean> {
@@ -146,7 +162,18 @@ function createWindow(): void {
     },
   });
 
-  win.once("ready-to-show", () => win?.show());
+  win.once("ready-to-show", () => {
+    if (startHidden) startHidden = false;
+    else win?.show();
+  });
+
+  win.on("close", (event) => {
+    if (quitting || !shouldHideOnClose()) return;
+    event.preventDefault();
+    win?.hide();
+  });
+
+  win.on("focus", () => win?.flashFrame(false));
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     openExternalSafe(url);
@@ -168,10 +195,10 @@ function createWindow(): void {
   if (isDev) win.webContents.openDevTools({ mode: "detach" });
 }
 
-app.on("second-instance", () => {
-  if (!win) return;
-  if (win.isMinimized()) win.restore();
-  win.focus();
+app.on("second-instance", () => showWindow());
+
+app.on("before-quit", () => {
+  quitting = true;
 });
 
 app.on("web-contents-created", (_event, contents) => {
@@ -189,8 +216,6 @@ app.on("activate", () => {
 void app.whenReady().then(() => {
   protocol.handle("app", serveApp);
 
-  // Deny everything except writing text to the clipboard (Copy buttons),
-  // and only for the app's own pages.
   session.defaultSession.setPermissionRequestHandler(
     (_wc, permission, callback, details) =>
       callback(
@@ -212,8 +237,17 @@ void app.whenReady().then(() => {
   registerAuthIpc(assertSender);
   initSession();
 
+  registerNotificationsIpc(assertSender);
+  void initNotifications({
+    getWindow: () => win,
+    showWindow,
+    toastIcon: path.join(ICON_DIR, "icon-192.png"),
+    trayIcon: windowIcon(),
+  });
+
   nativeTheme.on("updated", () => {
     win?.setIcon(windowIcon());
+    refreshTrayIcon(windowIcon());
   });
 
   createWindow();

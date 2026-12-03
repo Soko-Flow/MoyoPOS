@@ -53,6 +53,17 @@ declare global {
           action: TurnstileAction;
         }): Promise<IpcResult<string | null>>;
       };
+      notifications: {
+        getSettings(): Promise<IpcResult<DeviceNotificationSettings>>;
+        systemSound(): Promise<IpcResult<Uint8Array | null>>;
+        setSettings(
+          input: Partial<DeviceNotificationSettings>,
+        ): Promise<IpcResult<DeviceNotificationSettings>>;
+        setUnreadCount(count: number): Promise<IpcResult<null>>;
+        testToast(): Promise<IpcResult<boolean>>;
+        onEvent(callback: (event: NotificationStreamEvent) => void): () => void;
+        onOpen(callback: (target: NotificationOpenTarget) => void): () => void;
+      };
     };
   }
 }

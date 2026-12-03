@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import {
-  BellIcon,
   CircleHelpIcon,
   LogOutIcon,
   SettingsIcon,
@@ -29,6 +28,7 @@ import { authApi } from "@/lib/api";
 import { absoluteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { useMe } from "./me";
+import { NotificationBell } from "./notifications/notification-bell";
 
 export function AppHeader() {
   const { state, isMobile } = useSidebar();
@@ -47,33 +47,10 @@ export function AppHeader() {
           <CircleHelpIcon />
           Support
         </a>
-        <NotificationsMenu />
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>
-  );
-}
-
-function NotificationsMenu() {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button variant="ghost" size="icon-sm" aria-label="Notifications" />
-        }
-      >
-        <BellIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-          You&apos;re all caught up.
-        </p>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

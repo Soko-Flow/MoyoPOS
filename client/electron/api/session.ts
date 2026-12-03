@@ -64,12 +64,27 @@ let restoring: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let failures = 0;
 let pendingMfa: { token: string; expiresAt: number } | null = null;
+const stateListeners = new Set<(state: AuthState) => void>();
 
 function setState(next: AuthState) {
   if (state === next) return;
   state = next;
   for (const win of BrowserWindow.getAllWindows())
     win.webContents.send("auth:changed", next);
+  for (const listener of stateListeners) listener(next);
+}
+
+export function onStateChange(
+  listener: (state: AuthState) => void,
+): () => void {
+  stateListeners.add(listener);
+  return () => {
+    stateListeners.delete(listener);
+  };
+}
+
+export function currentState(): AuthState {
+  return state;
 }
 
 function schedule(delayMs: number) {

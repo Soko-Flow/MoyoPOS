@@ -7,6 +7,7 @@ import {
   ArrowDownIcon,
   ArrowRightIcon,
   ArrowUpIcon,
+  BellIcon,
   CornerDownLeftIcon,
   HomeIcon,
   LifeBuoyIcon,
@@ -38,7 +39,13 @@ type Page = {
 };
 
 const PAGES: Page[] = [
-  { id: "home", label: "Home", section: "Account", href: "/app/", icon: HomeIcon },
+  {
+    id: "home",
+    label: "Home",
+    section: "Account",
+    href: "/app/",
+    icon: HomeIcon,
+  },
   {
     id: "general",
     label: "General",
@@ -62,6 +69,22 @@ const PAGES: Page[] = [
       "activity",
       "google",
     ],
+  },
+  {
+    id: "notifications",
+    label: "Notifications",
+    section: "Account",
+    href: "/app/notifications/",
+    icon: BellIcon,
+    keywords: ["alerts", "inbox", "unread"],
+  },
+  {
+    id: "notification-settings",
+    label: "Notification settings",
+    section: "Settings",
+    href: "/app/settings/notifications/",
+    icon: BellIcon,
+    keywords: ["sound", "toast", "desktop", "tray", "pause", "mute"],
   },
 ];
 

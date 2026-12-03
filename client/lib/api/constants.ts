@@ -42,4 +42,12 @@ export const ENDPOINTS = {
     reauth: "/auth/reauth",
     reauthEmail: "/auth/reauth/email",
   },
+  notifications: {
+    list: "/notifications",
+    unreadCount: "/notifications/unread-count",
+    readAll: "/notifications/read-all",
+    read: (id: string) => `/notifications/${encodeURIComponent(id)}/read`,
+    item: (id: string) => `/notifications/${encodeURIComponent(id)}`,
+    preferences: "/notifications/preferences",
+  },
 } as const;

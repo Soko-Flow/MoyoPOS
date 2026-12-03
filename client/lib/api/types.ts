@@ -120,3 +120,64 @@ export type ActivityItem = {
   current: boolean;
   details: Record<string, unknown>;
 };
+
+export type NotificationCategory =
+  | "SECURITY"
+  | "ACCOUNT"
+  | "SYSTEM"
+  | "BUSINESS";
+export type NotificationChannel = "IN_APP" | "DESKTOP" | "EMAIL";
+export type NotificationPriority = "LOW" | "NORMAL" | "HIGH";
+
+export type AppNotification = {
+  id: string;
+  seq: string;
+  type: string;
+  category: NotificationCategory;
+  priority: NotificationPriority;
+  title: string;
+  body: string;
+  link: string | null;
+  data: Record<string, unknown>;
+  readAt: string | null;
+  createdAt: string;
+};
+
+export type NotificationPreference = {
+  category: NotificationCategory;
+  channels: {
+    channel: NotificationChannel;
+    enabled: boolean;
+    locked: boolean;
+  }[];
+};
+
+export type NotificationPreferenceChange = {
+  category: NotificationCategory;
+  channel: NotificationChannel;
+  enabled: boolean;
+};
+
+export type NotificationSound = "default" | "alert" | "soft";
+
+export type DeviceNotificationSettings = {
+  desktop: boolean;
+  sound: boolean;
+  soundName: NotificationSound;
+  volume: number;
+  runInBackground: boolean;
+  startWithWindows: boolean;
+  muteUntil: number | null;
+};
+
+export type NotificationStreamEvent =
+  | {
+      kind: "notification";
+      item: AppNotification & { desktop: boolean };
+      sound: { name: NotificationSound; volume: number } | null;
+    }
+  | { kind: "ready"; unreadCount: number; truncated: boolean }
+  | { kind: "read"; ids: string[]; all: boolean }
+  | { kind: "removed"; id: string };
+
+export type NotificationOpenTarget = { id: string; link: string | null };
