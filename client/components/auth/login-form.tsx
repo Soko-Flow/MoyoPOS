@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, EyeIcon, EyeOffIcon, Fingerprint } from "lucide-react";
 import {
@@ -31,14 +32,18 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { authApi, isApiError } from "@/lib/api";
 import type { SignInResult } from "@/lib/api";
-import { setPendingVerification } from "@/lib/auth-flow";
+import {
+  getRememberedEmail,
+  rememberEmail,
+  setPendingVerification,
+} from "@/lib/auth-flow";
 
 type Step = "choose" | "email" | "password";
 type Errors = { email?: string; password?: string; form?: string };
 
 export function LoginForm() {
   const [step, setStep] = useState<Step>("choose");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => getRememberedEmail() ?? "");
   const [errors, setErrors] = useState<Errors>({});
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
@@ -218,7 +223,16 @@ export function LoginForm() {
             data-invalid={!!errors.password}
             className={ENTER}
           >
-            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <div className="flex items-center justify-between">
+              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <Link
+                href="/app/forgot-password/"
+                onClick={() => rememberEmail(email)}
+                className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <InputGroup>
               <InputGroupInput
                 id="password"

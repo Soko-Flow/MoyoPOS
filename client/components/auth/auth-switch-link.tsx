@@ -14,6 +14,11 @@ const LINKS: Record<string, { text: string; label: string; href: string }> = {
     label: "Sign in",
     href: "/app/login/",
   },
+  "/app/forgot-password": {
+    text: "Remembered it?",
+    label: "Sign in",
+    href: "/app/login/",
+  },
 };
 
 export function AuthSwitchLink({ className }: { className?: string }) {

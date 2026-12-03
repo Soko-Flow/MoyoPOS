@@ -40,3 +40,13 @@ export function getSignInNotice(): SignInNotice | null {
 export function clearSignInNotice(): void {
   notice = null;
 }
+
+let rememberedEmail: string | null = null;
+
+export function rememberEmail(value: string): void {
+  rememberedEmail = value;
+}
+
+export function getRememberedEmail(): string | null {
+  return rememberedEmail;
+}
