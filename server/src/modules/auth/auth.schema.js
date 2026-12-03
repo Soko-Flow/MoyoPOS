@@ -143,3 +143,25 @@ exports.passkeyLoginVerify = z.object({
 });
 
 exports.passkeyParams = idParams;
+
+const mfaToken = z.string().regex(/^[\w-]{43}$/, "Invalid sign-in token");
+const mfaMethod = z.enum(["AUTHENTICATOR_APP", "EMAIL_OTP", "RECOVERY_CODE"]);
+const mfaCode = z.string().trim().min(6).max(20);
+
+exports.mfaChallengeEmail = z.object({
+  body: z.object({ mfaToken }).strict(),
+});
+
+exports.mfaVerify = z.object({
+  body: z
+    .object({ mfaToken, method: mfaMethod, code: mfaCode, device })
+    .strict(),
+});
+
+exports.mfaEnable = z.object({
+  body: z.object({ code: otpCode }).strict(),
+});
+
+exports.mfaProof = z.object({
+  body: z.object({ method: mfaMethod, code: mfaCode }).strict(),
+});

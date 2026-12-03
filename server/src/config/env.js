@@ -113,6 +113,9 @@ const schema = z.object({
     .positive()
     .default(300),
   AUTH_MAX_PASSKEYS: z.coerce.number().int().positive().default(10),
+  AUTH_MFA_ENCRYPTION_KEY: optionalString,
+  AUTH_MFA_ISSUER: z.string().trim().min(1).default("SokoFlow"),
+  AUTH_MFA_LOGIN_TTL_SECONDS: z.coerce.number().int().positive().default(300),
 });
 
 const result = schema.safeParse(process.env);

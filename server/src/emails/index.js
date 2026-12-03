@@ -3,12 +3,14 @@ const renderAuthCodeEmail = require("./templates/auth-code");
 const renderNewDeviceEmail = require("./templates/new-device");
 const renderPasswordChangedEmail = require("./templates/password-changed");
 const renderPasskeyChangedEmail = require("./templates/passkey-changed");
+const renderMfaChangedEmail = require("./templates/mfa-changed");
 
 const templates = {
   "auth-code": renderAuthCodeEmail,
   "new-device": renderNewDeviceEmail,
   "password-changed": renderPasswordChangedEmail,
   "passkey-changed": renderPasskeyChangedEmail,
+  "mfa-changed": renderMfaChangedEmail,
 };
 
 function renderEmail(payload) {

@@ -231,13 +231,20 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
                   "if (pm.response.code === 200) {",
-                  "  const { tokens, session } = pm.response.json().data;",
-                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
-                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
-                  "  pm.environment.set(\"sessionId\", session.id);",
-                  "  pm.test(\"no-store cache header\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('no-store cache header', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "  if (data.mfaRequired) {",
+                  "    pm.environment.set('mfaToken', data.mfaToken);",
+                  "    pm.environment.set('mfaCode', '');",
+                  "    pm.test('2FA methods listed', () => pm.expect(data.methods).to.be.an('array').that.is.not.empty);",
+                  "    console.log('2FA required. Methods:', data.methods.join(', '), data.emailCodeSent ? '(email code sent)' : '');",
+                  "  } else {",
+                  "    pm.environment.set('accessToken', data.tokens.accessToken);",
+                  "    pm.environment.set('refreshToken', data.tokens.refreshToken);",
+                  "    pm.environment.set('sessionId', data.session.id);",
+                  "  }",
                   "}"
                 ]
               }
@@ -513,18 +520,24 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.environment.set(\"googleCode\", \"\");",
-                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.environment.set('googleCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
                   "if (pm.response.code === 200) {",
-                  "  const { tokens, session, isNewUser } = pm.response.json().data;",
-                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
-                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
-                  "  pm.environment.set(\"sessionId\", session.id);",
-                  "  pm.test(\"isNewUser is a boolean\", () => pm.expect(isNewUser).to.be.a(\"boolean\"));",
-                  "  pm.test(\"no-store cache header\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
-                  "  console.log(\"isNewUser:\", isNewUser);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('isNewUser is a boolean', () => pm.expect(data.isNewUser).to.be.a('boolean'));",
+                  "  pm.test('no-store cache header', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "  if (data.mfaRequired) {",
+                  "    pm.environment.set('mfaToken', data.mfaToken);",
+                  "    pm.environment.set('mfaCode', '');",
+                  "    console.log('2FA required. Methods:', data.methods.join(', '), data.emailCodeSent ? '(email code sent)' : '');",
+                  "  } else {",
+                  "    pm.environment.set('accessToken', data.tokens.accessToken);",
+                  "    pm.environment.set('refreshToken', data.tokens.refreshToken);",
+                  "    pm.environment.set('sessionId', data.session.id);",
+                  "    console.log('isNewUser:', data.isNewUser);",
+                  "  }",
                   "} else {",
-                  "  console.log(\"Google sign-in failed:\", pm.response.json().error);",
+                  "  console.log('Google sign-in failed:', pm.response.json().error);",
                   "}"
                 ]
               }
@@ -976,6 +989,518 @@
               "path": ["api", "v1", "auth", "passkeys", "{{passkeyId}}"]
             },
             "description": "Removes the passkey from the account and emails the user (action `removed`). The copy on the device stays: delete it in Windows Settings → Accounts → Passkeys, or it will still be offered at sign-in and fail with 401."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth – Two-factor",
+      "description": "**Sign in with 2FA**: when Login or Google Sign-In returns `mfaRequired`, `mfaToken` is saved. Then:\n- Authenticator: run **TOTP – Generate Code** (or type the code from your phone into `mfaCode` and set `mfaMethod` to `AUTHENTICATOR_APP`).\n- Email: run **2FA – Send Email Code** (skip if Login said the code was sent), then paste the code into `mfaCode`. `mfaMethod` is set to `EMAIL_OTP` for you.\n- Backup code: run **Backup Code – Use Next**.\nThen send **2FA – Verify Sign-in** within 5 minutes. A sign-in allows 5 wrong codes, then you must log in again.\n\n**Turn it on** (signed in): Authenticator – Setup → TOTP – Generate Code → Authenticator – Enable. Or Email 2FA – Send Code → paste code → Email 2FA – Enable. The first method returns 10 backup codes, saved in `mfaBackupCodes`.\n\n**Turn off / new backup codes** need proof: set `mfaMethod` + `mfaCode` with one of the helpers first.\n\nAn authenticator code works once. If you get INVALID_CODE after reusing one, wait for the next 30-second window and generate again.",
+      "item": [
+        {
+          "name": "TOTP – Generate Code (local)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// RFC 6238 (SHA-1, 6 digits, 30 s), computed in Postman from mfaSecret.",
+                  "const CryptoJS = require('crypto-js');",
+                  "const secret = (pm.environment.get('mfaSecret') || '').toUpperCase().replace(/[\\s=]/g, '');",
+                  "if (!secret) throw new Error('Run Authenticator – Setup first (it saves mfaSecret)');",
+                  "const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';",
+                  "let bits = '';",
+                  "for (const c of secret) {",
+                  "  const i = alphabet.indexOf(c);",
+                  "  if (i < 0) throw new Error('mfaSecret is not base32');",
+                  "  bits += i.toString(2).padStart(5, '0');",
+                  "}",
+                  "let keyHex = '';",
+                  "for (let i = 0; i + 8 <= bits.length; i += 8) keyHex += parseInt(bits.slice(i, i + 8), 2).toString(16).padStart(2, '0');",
+                  "const nowSeconds = Math.floor(Date.now() / 1000);",
+                  "const counterHex = Math.floor(nowSeconds / 30).toString(16).padStart(16, '0');",
+                  "const hmac = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(counterHex), CryptoJS.enc.Hex.parse(keyHex)).toString(CryptoJS.enc.Hex);",
+                  "const offset = parseInt(hmac.slice(-1), 16);",
+                  "const binary = parseInt(hmac.substr(offset * 2, 8), 16) & 0x7fffffff;",
+                  "const code = String(binary % 1000000).padStart(6, '0');",
+                  "pm.environment.set('mfaMethod', 'AUTHENTICATOR_APP');",
+                  "pm.environment.set('mfaCode', code);",
+                  "pm.variables.set('totpSecondsLeft', String(30 - (nowSeconds % 30)));",
+                  "console.log('Authenticator code:', code, '- valid for about', 30 - (nowSeconds % 30), 's (plus one 30 s window of drift)');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.visualizer.set('<p style=\"font:16px sans-serif\">Authenticator code: <b style=\"font-size:24px\">{{code}}</b><br>Saved to <code>mfaCode</code>, <code>mfaMethod</code> = AUTHENTICATOR_APP.<br>About {{left}} s left in this window.</p>', { code: pm.environment.get('mfaCode'), left: pm.variables.get('totpSecondsLeft') });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Calls /health only so the script runs. Works out the current authenticator code from `mfaSecret`, like a phone app would, and saves it to `mfaCode`."
+          },
+          "response": []
+        },
+        {
+          "name": "Backup Code – Use Next (local)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const codes = JSON.parse(pm.environment.get('mfaBackupCodes') || '[]');",
+                  "if (!codes.length) throw new Error('No saved backup codes. Turn on a 2FA method or regenerate codes first.');",
+                  "const code = codes.shift();",
+                  "pm.environment.set('mfaBackupCodes', JSON.stringify(codes));",
+                  "pm.environment.set('mfaMethod', 'RECOVERY_CODE');",
+                  "pm.environment.set('mfaCode', code);",
+                  "console.log('Using backup code', code, '-', codes.length, 'left in Postman');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Takes the next code from `mfaBackupCodes`, removes it from the list (each works once), and sets `mfaMethod` = RECOVERY_CODE and `mfaCode`."
+          },
+          "response": []
+        },
+        {
+          "name": "2FA – Send Email Code (sign-in)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "if (pm.response.code === 202) {",
+                  "  pm.environment.set('mfaMethod', 'EMAIL_OTP');",
+                  "  pm.environment.set('mfaCode', '');",
+                  "  const { sent } = pm.response.json().data;",
+                  "  console.log(sent ? 'Email code sent. Paste it into mfaCode.' : 'A code was sent less than 60 s ago. Use that one or wait.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mfaToken\": \"{{mfaToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/challenge/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "challenge", "email"]
+            },
+            "description": "During a 2FA sign-in, emails a 6-digit code. 400 `MFA_METHOD_NOT_ENABLED` if email 2FA is off, 401 `MFA_TOKEN_INVALID` if the sign-in expired."
+          },
+          "response": []
+        },
+        {
+          "name": "2FA – Verify Sign-in",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('deviceId')) {",
+                  "  pm.environment.set('deviceId', pm.variables.replaceIn('{{$guid}}'));",
+                  "}",
+                  "if (!pm.environment.get('mfaToken')) throw new Error('Run Login (or Google Sign-In) first: no mfaToken');",
+                  "if (!pm.environment.get('mfaCode')) throw new Error('Set mfaCode first (TOTP – Generate Code, Backup Code – Use Next, or the code from the email)');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.environment.set('mfaToken', '');",
+                  "  pm.environment.set('accessToken', data.tokens.accessToken);",
+                  "  pm.environment.set('refreshToken', data.tokens.refreshToken);",
+                  "  pm.environment.set('sessionId', data.session.id);",
+                  "  pm.test('no-store cache header', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "  if (data.recoveryCodesRemaining !== undefined) console.log('Backup codes left:', data.recoveryCodesRemaining);",
+                  "} else {",
+                  "  console.log('2FA failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mfaToken\": \"{{mfaToken}}\",\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/challenge/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "challenge", "verify"]
+            },
+            "description": "Finishes a 2FA sign-in and returns the same response as Login (plus `recoveryCodesRemaining` after a backup code). Errors: 400 `INVALID_CODE`, 401 `MFA_TOKEN_INVALID` (expired, used, or 5 wrong codes), 403 `ACCOUNT_SUSPENDED`."
+          },
+          "response": []
+        },
+        {
+          "name": "2FA – Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa"]
+            },
+            "description": "`{ enabled, authenticatorApp: { enabled, enabledAt }, email: { enabled, enabledAt }, recoveryCodesRemaining }`."
+          },
+          "response": []
+        },
+        {
+          "name": "Authenticator – Setup",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { secret, otpauthUrl } = pm.response.json().data;",
+                  "  pm.environment.set('mfaSecret', secret);",
+                  "  const grouped = secret.match(/.{1,4}/g).join(' ');",
+                  "  pm.visualizer.set('<div style=\"font:15px sans-serif\"><p>Add to an authenticator app with <b>Enter a setup key</b>:</p><p style=\"font:20px monospace\">{{grouped}}</p><p>Or skip the phone: run <b>TOTP – Generate Code</b>, then <b>Authenticator – Enable</b>.</p><p>otpauth URL (the client shows this as a QR code):</p><textarea style=\"width:100%;height:80px\" readonly>{{otpauthUrl}}</textarea></div>', { grouped, otpauthUrl });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/authenticator/setup",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "authenticator", "setup"]
+            },
+            "description": "Creates a new secret (not active until Enable). Saves it to `mfaSecret`. 409 `MFA_ALREADY_ENABLED` if the app is already on."
+          },
+          "response": []
+        },
+        {
+          "name": "Authenticator – Enable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { recoveryCodes } = pm.response.json().data;",
+                  "  if (recoveryCodes) {",
+                  "    pm.environment.set('mfaBackupCodes', JSON.stringify(recoveryCodes));",
+                  "    console.log('Backup codes (shown once, saved to mfaBackupCodes):', recoveryCodes.join('  '));",
+                  "  }",
+                  "} else {",
+                  "  console.log('Enable failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/authenticator/enable",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "authenticator", "enable"]
+            },
+            "description": "Confirms the app with a current code. Returns 10 backup codes if this is the first 2FA method (otherwise `recoveryCodes: null`). Errors: 400 `INVALID_CODE`, 400 `MFA_SETUP_REQUIRED`, 409 `MFA_ALREADY_ENABLED`."
+          },
+          "response": []
+        },
+        {
+          "name": "Email 2FA – Send Code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "if (pm.response.code === 202) {",
+                  "  pm.environment.set('mfaMethod', 'EMAIL_OTP');",
+                  "  pm.environment.set('mfaCode', '');",
+                  "  const { sent } = pm.response.json().data;",
+                  "  console.log(sent ? 'Email code sent. Paste it into mfaCode.' : 'A code was sent less than 60 s ago. Use that one or wait.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/email/code",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "email", "code"]
+            },
+            "description": "Emails a 6-digit code to the signed-in user. Use it to turn email 2FA on, or as proof (`mfaMethod` = EMAIL_OTP) when email 2FA is already on."
+          },
+          "response": []
+        },
+        {
+          "name": "Email 2FA – Enable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { recoveryCodes } = pm.response.json().data;",
+                  "  if (recoveryCodes) {",
+                  "    pm.environment.set('mfaBackupCodes', JSON.stringify(recoveryCodes));",
+                  "    console.log('Backup codes (shown once, saved to mfaBackupCodes):', recoveryCodes.join('  '));",
+                  "  }",
+                  "} else {",
+                  "  console.log('Enable failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/email/enable",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "email", "enable"]
+            },
+            "description": "Turns email 2FA on with the code from Email 2FA – Send Code. Returns backup codes if this is the first 2FA method. Errors: 400 `INVALID_CODE`, 409 `MFA_ALREADY_ENABLED`."
+          },
+          "response": []
+        },
+        {
+          "name": "Authenticator – Disable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.environment.set('mfaSecret', '');",
+                  "  if (!pm.response.json().data.enabled) pm.environment.set('mfaBackupCodes', '[]');",
+                  "  console.log('2FA still on:', pm.response.json().data.enabled);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/authenticator/disable",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "authenticator", "disable"]
+            },
+            "description": "Needs proof: `mfaMethod` + `mfaCode` from any enabled method or a backup code. If this was the last method, 2FA is off and backup codes are deleted. Errors: 400 `INVALID_CODE`, 400 `MFA_METHOD_NOT_ENABLED`."
+          },
+          "response": []
+        },
+        {
+          "name": "Email 2FA – Disable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  if (!pm.response.json().data.enabled) pm.environment.set('mfaBackupCodes', '[]');",
+                  "  console.log('2FA still on:', pm.response.json().data.enabled);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/email/disable",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "email", "disable"]
+            },
+            "description": "Same rules as Authenticator – Disable, for email codes."
+          },
+          "response": []
+        },
+        {
+          "name": "Backup Codes – Regenerate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { recoveryCodes } = pm.response.json().data;",
+                  "  pm.environment.set('mfaBackupCodes', JSON.stringify(recoveryCodes));",
+                  "  pm.test('10 new codes', () => pm.expect(recoveryCodes).to.have.length(10));",
+                  "  console.log('New backup codes (old ones no longer work):', recoveryCodes.join('  '));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/recovery-codes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "recovery-codes"]
+            },
+            "description": "Replaces all backup codes after proof (`mfaMethod` + `mfaCode`). 400 `MFA_NOT_ENABLED` when 2FA is off."
           },
           "response": []
         }

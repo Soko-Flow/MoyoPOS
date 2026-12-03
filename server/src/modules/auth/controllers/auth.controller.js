@@ -4,6 +4,20 @@ const sessionService = require("../services/session.service");
 const passwordService = require("../services/password.service");
 const googleService = require("../services/google.service");
 const passkeyService = require("../services/passkey.service");
+const mfaService = require("../services/mfa.service");
+
+async function signIn(req, res, user, device, authMethod, extra = {}) {
+  noStore(res);
+  const pending = await mfaService.startMfaLogin(user, authMethod);
+  if (pending) return ok(res, { ...pending, ...extra });
+  const result = await sessionService.startSession(
+    user,
+    device,
+    clientContext(req),
+    authMethod,
+  );
+  return ok(res, { ...result, ...extra });
+}
 
 const clientContext = (req) => ({
   ip: req.ip,
@@ -35,9 +49,9 @@ exports.verifyEmail = async (req, res) => {
 };
 
 exports.login = async (req, res) => {
-  const result = await sessionService.login(req.valid.body, clientContext(req));
-  noStore(res);
-  return ok(res, result);
+  const { device, ...credentials } = req.valid.body;
+  const user = await sessionService.checkCredentials(credentials);
+  return await signIn(req, res, user, device, "PASSWORD");
 };
 
 exports.refresh = async (req, res) => {
@@ -93,14 +107,7 @@ exports.changePassword = async (req, res) =>
 exports.google = async (req, res) => {
   const { device, ...grant } = req.valid.body;
   const { user, isNewUser } = await googleService.signInWithGoogle(grant);
-  const result = await sessionService.startSession(
-    user,
-    device,
-    clientContext(req),
-    "GOOGLE",
-  );
-  noStore(res);
-  return ok(res, { ...result, isNewUser });
+  return await signIn(req, res, user, device, "GOOGLE", { isNewUser });
 };
 
 exports.passkeyLoginOptions = async (req, res) => {
@@ -148,4 +155,88 @@ exports.deletePasskey = async (req, res) => {
     clientContext(req),
   );
   return noContent(res);
+};
+
+exports.mfaChallengeEmail = async (req, res) =>
+  accepted(res, await mfaService.sendLoginEmailCode(req.valid.body));
+
+exports.mfaVerify = async (req, res) => {
+  const { device, ...attempt } = req.valid.body;
+  const { user, authMethod, ...extra } = await mfaService.completeMfaLogin(
+    attempt,
+    clientContext(req),
+  );
+  const result = await sessionService.startSession(
+    user,
+    device,
+    clientContext(req),
+    authMethod,
+    { mfaVerified: true },
+  );
+  noStore(res);
+  return ok(res, { ...result, ...extra });
+};
+
+exports.mfaStatus = async (req, res) =>
+  ok(res, await mfaService.getStatus(req.user.id));
+
+exports.mfaAuthenticatorSetup = async (req, res) => {
+  const result = await mfaService.setupAuthenticator(req.user.id);
+  noStore(res);
+  return ok(res, result);
+};
+
+exports.mfaAuthenticatorEnable = async (req, res) => {
+  const result = await mfaService.enableAuthenticator(
+    req.user.id,
+    req.valid.body,
+    clientContext(req),
+  );
+  noStore(res);
+  return ok(res, result);
+};
+
+exports.mfaAuthenticatorDisable = async (req, res) =>
+  ok(
+    res,
+    await mfaService.disableMethod(
+      req.user.id,
+      "AUTHENTICATOR_APP",
+      req.valid.body,
+      clientContext(req),
+    ),
+  );
+
+exports.mfaEmailCode = async (req, res) =>
+  accepted(res, await mfaService.sendSetupEmailCode(req.user.id));
+
+exports.mfaEmailEnable = async (req, res) => {
+  const result = await mfaService.enableEmail(
+    req.user.id,
+    req.valid.body,
+    clientContext(req),
+  );
+  noStore(res);
+  return ok(res, result);
+};
+
+exports.mfaEmailDisable = async (req, res) =>
+  ok(
+    res,
+    await mfaService.disableMethod(
+      req.user.id,
+      "EMAIL_OTP",
+      req.valid.body,
+      clientContext(req),
+    ),
+  );
+
+exports.mfaRecoveryCodes = async (req, res) => {
+  const result = await mfaService.regenerateRecoveryCodes(
+    req.user.id,
+    req.valid.body,
+    clientContext(req),
+  );
+  noStore(res);
+  return ok(res, result);
 };

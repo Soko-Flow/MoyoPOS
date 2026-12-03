@@ -12,6 +12,7 @@ const config = require("../auth.config");
 const EMAIL_PURPOSE = {
   EMAIL_VERIFICATION: "REGISTER",
   PASSWORD_RESET: "RESET_PASSWORD",
+  LOGIN_MFA: "EMAIL_MFA",
 };
 
 const REGISTER_RESPONSE = {

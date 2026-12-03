@@ -57,6 +57,7 @@ async function startSession(
   device,
   { ip, userAgent },
   authMethod = "PASSWORD",
+  { mfaVerified = false } = {},
 ) {
   const prisma = getPrisma();
   const now = new Date();
@@ -107,6 +108,7 @@ async function startSession(
           city: location.city,
           lastSeenAt: now,
           expiresAt: sessionExpiresAt,
+          mfaVerifiedAt: mfaVerified ? now : null,
         },
         select: { id: true },
       });
@@ -218,7 +220,7 @@ async function queueNewDeviceEmail(variables, to, userId) {
   }
 }
 
-async function login({ email, password, device }, context) {
+async function checkCredentials({ email, password }) {
   const prisma = getPrisma();
 
   const user = await prisma.user.findUnique({
@@ -257,7 +259,12 @@ async function login({ email, password, device }, context) {
     });
   }
 
-  return startSession(user, device, context);
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    status: user.status,
+  };
 }
 
 async function refresh({ refreshToken }, { ip }) {
@@ -409,7 +416,7 @@ async function revokeOtherSessions(userId, currentSessionId) {
 }
 
 module.exports = {
-  login,
+  checkCredentials,
   startSession,
   refresh,
   logout,

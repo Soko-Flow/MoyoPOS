@@ -68,6 +68,7 @@ model User {
   recoveryCodes      RecoveryCode[]
   devices            UserDevice[]
   webauthnChallenges WebAuthnChallenge[]
+  mfaLogins          MfaLogin[]
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -141,6 +142,7 @@ model UserMfaMethod {
   userId           String
   type             MfaMethodType
   secretCiphertext String?
+  lastUsedStep     Int?
   verifiedAt       DateTime?
   disabledAt       DateTime?
   createdAt        DateTime      @default(now())
@@ -241,4 +243,21 @@ model UserDevice {
 
   @@unique([userId, deviceIdHash])
   @@map("user_devices")
+}
+
+model MfaLogin {
+  id         String            @id @default(uuid())
+  userId     String
+  tokenHash  String            @unique
+  authMethod SessionAuthMethod
+  attempts   Int               @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime          @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("mfa_logins")
 }

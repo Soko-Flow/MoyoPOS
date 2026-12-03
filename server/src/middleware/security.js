@@ -89,6 +89,15 @@ const passwordChangeLimiter = rateLimit({
   keyGenerator: (req) => `user:${req.user.id}`,
 });
 
+const mfaLimiter = rateLimit({
+  ...common,
+  store: createRateLimitStore("mfa"),
+  windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
+  limit: env.AUTH_RATE_LIMIT_MAX,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `user:${req.user.id}`,
+});
+
 module.exports = {
   securityHeaders,
   corsMiddleware,
@@ -98,4 +107,5 @@ module.exports = {
   authLimiter,
   registerLimiter,
   passwordChangeLimiter,
+  mfaLimiter,
 };

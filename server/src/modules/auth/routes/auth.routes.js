@@ -6,6 +6,7 @@ const {
   registerLimiter,
   userLimiter,
   passwordChangeLimiter,
+  mfaLimiter,
 } = require("../../../middleware/security");
 const schema = require("../auth.schema");
 const controller = require("../controllers/auth.controller");
@@ -111,6 +112,68 @@ router.delete(
   userLimiter,
   validate(schema.passkeyParams),
   controller.deletePasskey,
+);
+
+router.post(
+  "/mfa/challenge/email",
+  registerLimiter,
+  validate(schema.mfaChallengeEmail),
+  controller.mfaChallengeEmail,
+);
+router.post(
+  "/mfa/challenge/verify",
+  authLimiter,
+  validate(schema.mfaVerify),
+  controller.mfaVerify,
+);
+
+router.get("/mfa", authenticate, userLimiter, controller.mfaStatus);
+router.post(
+  "/mfa/authenticator/setup",
+  authenticate,
+  userLimiter,
+  controller.mfaAuthenticatorSetup,
+);
+router.post(
+  "/mfa/authenticator/enable",
+  authenticate,
+  mfaLimiter,
+  validate(schema.mfaEnable),
+  controller.mfaAuthenticatorEnable,
+);
+router.post(
+  "/mfa/authenticator/disable",
+  authenticate,
+  mfaLimiter,
+  validate(schema.mfaProof),
+  controller.mfaAuthenticatorDisable,
+);
+router.post(
+  "/mfa/email/code",
+  authenticate,
+  userLimiter,
+  controller.mfaEmailCode,
+);
+router.post(
+  "/mfa/email/enable",
+  authenticate,
+  mfaLimiter,
+  validate(schema.mfaEnable),
+  controller.mfaEmailEnable,
+);
+router.post(
+  "/mfa/email/disable",
+  authenticate,
+  mfaLimiter,
+  validate(schema.mfaProof),
+  controller.mfaEmailDisable,
+);
+router.post(
+  "/mfa/recovery-codes",
+  authenticate,
+  mfaLimiter,
+  validate(schema.mfaProof),
+  controller.mfaRecoveryCodes,
 );
 
 module.exports = router;
