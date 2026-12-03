@@ -45,7 +45,7 @@ async function linkGoogle(userId, { code, codeVerifier, redirectUri }, context) 
   if (owner) {
     throw conflict(
       "OAUTH_ACCOUNT_IN_USE",
-      "This Google account is linked to another SokoFlow account",
+      "This Google account is linked to another MarketFlow account",
     );
   }
 
@@ -70,7 +70,7 @@ async function linkGoogle(userId, { code, codeVerifier, redirectUri }, context) 
     if (!isUniqueViolation(err)) throw err;
     throw conflict(
       "OAUTH_ACCOUNT_IN_USE",
-      "This Google account is linked to another SokoFlow account",
+      "This Google account is linked to another MarketFlow account",
     );
   }
 

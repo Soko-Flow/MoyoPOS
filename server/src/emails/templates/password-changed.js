@@ -12,11 +12,11 @@ const variablesSchema = z.object({
 
 const copy = {
   reset: {
-    message: "Your SokoFlow password was reset with an email code.",
+    message: "Your MarketFlow password was reset with an email code.",
     signedOut: "All devices were signed out.",
   },
   changed: {
-    message: "Your SokoFlow password was changed from a signed-in device.",
+    message: "Your MarketFlow password was changed from a signed-in device.",
     signedOut: "Your other devices were signed out.",
   },
 };
@@ -46,7 +46,7 @@ function renderPasswordChangedEmail(payload) {
     .join("");
 
   return {
-    subject: "Your SokoFlow password was changed",
+    subject: "Your MarketFlow password was changed",
     text: [
       `Hello ${v.name},`,
       "",

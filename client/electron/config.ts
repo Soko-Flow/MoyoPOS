@@ -12,18 +12,18 @@ try {
 const env = (name: string): string => (process.env[name] ?? "").trim();
 
 export const API_URL = (
-  env("SOKOFLOW_API_URL") || "http://localhost:4000"
+  env("MARKETFLOW_API_URL") || "http://localhost:4000"
 ).replace(/\/+$/, "");
 
 // The OAuth client of type "Desktop app" (the same one the API uses). Not a secret.
-export const GOOGLE_CLIENT_ID = env("SOKOFLOW_GOOGLE_CLIENT_ID");
+export const GOOGLE_CLIENT_ID = env("MARKETFLOW_GOOGLE_CLIENT_ID");
 
 // The page that runs WebAuthn in the system browser (swiftgoma-site, PASSKEY_ORIGINS on the API).
 export const PASSKEY_PAGE_URL =
-  env("SOKOFLOW_PASSKEY_PAGE_URL") || "https://swiftgoma.com/passkey/";
+  env("MARKETFLOW_PASSKEY_PAGE_URL") || "https://swiftgoma.com/passkey/";
 
 // Cloudflare Turnstile site key (public) and the page that renders the widget.
-export const TURNSTILE_SITE_KEY = env("SOKOFLOW_TURNSTILE_SITE_KEY");
+export const TURNSTILE_SITE_KEY = env("MARKETFLOW_TURNSTILE_SITE_KEY");
 export const TURNSTILE_PAGE_URL =
-  env("SOKOFLOW_TURNSTILE_PAGE_URL") || "https://swiftgoma.com/turnstile/";
+  env("MARKETFLOW_TURNSTILE_PAGE_URL") || "https://swiftgoma.com/turnstile/";
 

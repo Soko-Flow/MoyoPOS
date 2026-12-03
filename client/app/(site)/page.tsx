@@ -28,7 +28,7 @@ export default function HomePage() {
           The point of sale that keeps your business flowing
         </h1>
         <p className="max-w-2xl text-lg text-muted-foreground">
-          SokoFlow helps restaurants, shops, hotels, bars, pharmacies and salons
+          MarketFlow helps restaurants, shops, hotels, bars, pharmacies and salons
           sell, track stock and manage their team from one app, with cash,
           mobile money and bank payments, even when the internet is down.
         </p>

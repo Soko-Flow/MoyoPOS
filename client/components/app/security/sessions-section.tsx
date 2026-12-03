@@ -51,7 +51,7 @@ function details(session: AuthSession): string {
   const location = [session.city, session.country].filter(Boolean).join(", ");
   return [
     session.platform ? (PLATFORMS[session.platform] ?? session.platform) : null,
-    session.appVersion ? `SokoFlow ${session.appVersion}` : null,
+    session.appVersion ? `MarketFlow ${session.appVersion}` : null,
     location || null,
     session.ipAddress,
   ]

@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "Terms of Service",
-  description: "The terms that apply when you use SokoFlow.",
+  description: "The terms that apply when you use MarketFlow.",
   path: "/legal/terms/",
   index: false,
 });

@@ -36,7 +36,7 @@ export function sameSecret(received: string | null, expected: string): boolean {
 export function resultPage(title: string, text: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · SokoFlow</title>
+<title>${title} · MarketFlow</title>
 <style>
   :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
@@ -87,7 +87,7 @@ export async function runBrowserFlow<T>(
           status: 400,
           html: resultPage(
             "Something went wrong",
-            "Go back to SokoFlow and try again.",
+            "Go back to MarketFlow and try again.",
           ),
         };
       }

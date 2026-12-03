@@ -35,7 +35,7 @@ reviews:
   path_instructions:
     - path: "**"
       instructions: |
-        SokoFlow is a multi-tenant POS (restaurants, hotels, shops, pharmacies, salons).
+        MarketFlow is a multi-tenant POS (restaurants, hotels, shops, pharmacies, salons).
         Flag in every review:
         - Missing role/permission checks (Admin, Owner, Manager, Supervisor, Cashier,
           Attendant, Stockist, Accountant, Receptionist, Kitchen/Bar, Auditor).

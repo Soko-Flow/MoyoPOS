@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "SokoFlow API",
-    "description": "Requests for the SokoFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\n\n`deviceId` is generated on the first Verify Email or Login and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+    "name": "MarketFlow API",
+    "description": "Requests for the MarketFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\n\n`deviceId` is generated on the first Verify Email or Login and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [{ "key": "baseUrl", "value": "http://localhost:4000" }],
@@ -434,7 +434,7 @@
     },
     {
       "name": "Auth – Google",
-      "description": "Requests for the SokoFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\nGoogle: Google – Start → sign in in a browser → paste the redirect URL into `googleCode` → Google Sign-In. Creates the account on first use, or links it to an existing account with the same email.\n\n`deviceId` is generated on the first Verify Email, Login or Google Sign-In and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+      "description": "Requests for the MarketFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\nGoogle: Google – Start → sign in in a browser → paste the redirect URL into `googleCode` → Google Sign-In. Creates the account on first use, or links it to an existing account with the same email.\n\n`deviceId` is generated on the first Verify Email, Login or Google Sign-In and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
       "item": [
         {
           "name": "Google – Start",

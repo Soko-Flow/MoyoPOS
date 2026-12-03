@@ -65,7 +65,7 @@ const PAGES: Page[] = [
   },
 ];
 
-const RECENTS_KEY = "sokoflow:quick-search:recents";
+const RECENTS_KEY = "marketflow:quick-search:recents";
 const RECENTS_MAX = 5;
 
 function readRecents(): Page[] {

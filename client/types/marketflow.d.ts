@@ -14,7 +14,7 @@ export {};
 
 declare global {
   interface Window {
-    sokoflow?: {
+    marketflow?: {
       app: {
         getDevice(): Promise<{
           id: string;

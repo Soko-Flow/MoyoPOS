@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
-  description: "How SokoFlow collects, uses and protects your data.",
+  description: "How MarketFlow collects, uses and protects your data.",
   path: "/legal/privacy/",
   index: false,
 });

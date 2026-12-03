@@ -13,7 +13,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let live = true;
     let heard = false;
 
-    const off = window.sokoflow?.auth
+    const off = window.marketflow?.auth
       ? onAuthStateChange((next) => {
           heard = true;
           if (live) setState(next);

@@ -16,9 +16,9 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $SourcePath = if ([IO.Path]::IsPathRooted($Source)) { $Source } else { Join-Path $Root $Source }
 if (-not (Test-Path $SourcePath)) { throw "Source icon not found: $SourcePath" }
 
-$Name = "SokoFlow"
+$Name = "MarketFlow"
 $Tagline = "Point of sale for restaurants, shops and hotels"
-$AltText = "SokoFlow logo with the text: point of sale for restaurants, shops and hotels"
+$AltText = "MarketFlow logo with the text: point of sale for restaurants, shops and hotels"
 
 $src = [System.Drawing.Image]::FromFile($SourcePath)
 $width = $src.Width

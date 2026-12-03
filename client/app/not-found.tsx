@@ -9,7 +9,7 @@ export default function NotFound() {
         The page you are looking for doesn&apos;t exist.
       </p>
       <Link href="/" className={buttonVariants({ variant: "outline" })}>
-        Back to SokoFlow
+        Back to MarketFlow
       </Link>
     </main>
   );

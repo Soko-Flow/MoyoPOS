@@ -30,7 +30,7 @@ export type Passkey = {
   lastUsedAt: string | null;
 };
 
-const BACK_TO_APP = "You can close this tab and go back to SokoFlow.";
+const BACK_TO_APP = "You can close this tab and go back to MarketFlow.";
 
 function parseResult(raw: string | null): PageResult | null {
   if (!raw) return null;
@@ -76,7 +76,7 @@ function ceremony(
           status: 400,
           html: resultPage(
             "This passkey link has expired",
-            "Go back to SokoFlow and try again.",
+            "Go back to MarketFlow and try again.",
           ),
         };
       }
@@ -87,7 +87,7 @@ function ceremony(
           status: 200,
           html: resultPage(
             "Passkey done",
-            "Go back to SokoFlow to finish. You can close this tab.",
+            "Go back to MarketFlow to finish. You can close this tab.",
           ),
           outcome: { ok: true, value: result.response },
         };

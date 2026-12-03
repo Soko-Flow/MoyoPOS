@@ -41,7 +41,7 @@ const {
   startSession,
 } = require("../src/modules/auth/services/session.service");
 
-const email = `passkey-${randomUUID()}@test.sokoflows.com`;
+const email = `passkey-${randomUUID()}@test.marketflows.com`;
 const device = () => ({ id: randomUUID(), name: "CI", platform: "linux" });
 const loginChallenges = [];
 let userId;

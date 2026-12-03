@@ -63,7 +63,7 @@ describe("password-changed email", () => {
   it("explains a reset and escapes HTML", () => {
     const message = render("reset");
 
-    assert.equal(message.subject, "Your SokoFlow password was changed");
+    assert.equal(message.subject, "Your MarketFlow password was changed");
     assert.match(message.text, /reset with an email code/);
     assert.match(message.text, /All devices were signed out/);
     assert.match(message.html, /&lt;b&gt;Gael&lt;\/b&gt;/);
@@ -80,6 +80,6 @@ describe("password-changed email", () => {
       to: "a@shop.com",
       variables: { name: "Gael", code: "123456", expiresInMinutes: 5 },
     });
-    assert.equal(message.subject, "Reset your SokoFlow password");
+    assert.equal(message.subject, "Reset your MarketFlow password");
   });
 });

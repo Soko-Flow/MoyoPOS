@@ -26,8 +26,8 @@ const { hashSubject } = require("../src/modules/security/security.service");
 const approvals = require("../src/modules/auth/services/approval.service");
 
 const PASSWORD = "Integration-Pass-01";
-const email = `security-${randomUUID()}@test.sokoflows.com`;
-const unknownEmail = `nobody-${randomUUID()}@test.sokoflows.com`;
+const email = `security-${randomUUID()}@test.marketflows.com`;
+const unknownEmail = `nobody-${randomUUID()}@test.marketflows.com`;
 const payout = {
   amount: 250000,
   currency: "USD",

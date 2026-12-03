@@ -49,14 +49,14 @@ describe("totp", () => {
   it("builds an otpauth URL for authenticator apps", () => {
     const url = totp.otpauthUrl({
       secret: RFC_SECRET,
-      account: "a@test.sokoflows.com",
-      issuer: "SokoFlow",
+      account: "a@test.marketflows.com",
+      issuer: "MarketFlow",
     });
     assert.ok(
-      url.startsWith("otpauth://totp/SokoFlow:a%40test.sokoflows.com?"),
+      url.startsWith("otpauth://totp/MarketFlow:a%40test.marketflows.com?"),
     );
     assert.ok(url.includes(`secret=${RFC_SECRET}`));
-    assert.ok(url.includes("issuer=SokoFlow"));
+    assert.ok(url.includes("issuer=MarketFlow"));
   });
 });
 

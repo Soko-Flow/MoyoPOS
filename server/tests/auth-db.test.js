@@ -22,7 +22,7 @@ const request = require("supertest");
 const app = require("../app");
 const { getPrisma, disconnectPrisma } = require("../src/lib/database");
 
-const email = `auth-db-${randomUUID()}@test.sokoflows.com`;
+const email = `auth-db-${randomUUID()}@test.marketflows.com`;
 const passwords = ["Integration-Pass-01", "Integration-Pass-02"];
 const device = (id = randomUUID()) => ({ id, name: "CI", platform: "linux" });
 

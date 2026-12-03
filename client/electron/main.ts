@@ -19,12 +19,12 @@ import { initSession } from "./api/session";
 
 const isDev = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:3000";
-const APP_HOST = "sokoflow";
+const APP_HOST = "marketflow";
 const APP_URL = `app://${APP_HOST}/`;
 
 const OUT_DIR = path.join(__dirname, "..", "out");
 
-const APP_ID = "com.sokoflows.app";
+const APP_ID = "com.marketflows.app";
 const ICON_DIR = isDev
   ? path.join(__dirname, "..", "public", "icons")
   : path.join(OUT_DIR, "icons");
@@ -132,7 +132,7 @@ function createWindow(): void {
     height: 800,
     minWidth: 960,
     minHeight: 600,
-    title: "SokoFlow",
+    title: "MarketFlow",
     icon: windowIcon(),
     show: false,
     autoHideMenuBar: true,

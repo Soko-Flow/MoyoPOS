@@ -6,7 +6,7 @@ const isDev = env.NODE_ENV === "development";
 
 const logger = pino({
   level: env.LOG_LEVEL,
-  base: { service: "sokoflow-server", env: env.NODE_ENV },
+  base: { service: "marketflow-server", env: env.NODE_ENV },
   timestamp: pino.stdTimeFunctions.isoTime,
   redact: {
     paths: [

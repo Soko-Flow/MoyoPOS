@@ -1,12 +1,12 @@
 export const site = {
-  name: "SokoFlow",
-  url: "https://sokoflows.com",
-  title: "SokoFlow: POS for restaurants, shops and hotels",
+  name: "MarketFlow",
+  url: "https://marketflows.com",
+  title: "MarketFlow: POS for restaurants, shops and hotels",
   tagline: "Your business, flowing smoothly.",
   description:
     "Point of sale for restaurants, shops, hotels and more. Sell, track stock, manage staff and take cash, mobile money or bank payments, even offline.",
   keywords: [
-    "SokoFlow",
+    "MarketFlow",
     "point of sale",
     "POS software",
     "POS system",

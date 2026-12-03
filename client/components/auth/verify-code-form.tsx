@@ -239,7 +239,7 @@ export function VerifyCodeForm() {
                   . It expires in 5 minutes.
                 </>
               ) : method === "AUTHENTICATOR_APP" ? (
-                "Open your authenticator app and enter the 6-digit code for SokoFlow."
+                "Open your authenticator app and enter the 6-digit code for MarketFlow."
               ) : method === "EMAIL_OTP" ? (
                 "We emailed you a 6-digit sign-in code. It expires in 5 minutes."
               ) : (

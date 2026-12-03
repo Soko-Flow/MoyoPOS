@@ -1,9 +1,9 @@
 {
   "name": "client",
   "version": "0.1.0",
-  "productName": "SokoFlow",
+  "productName": "MarketFlow",
   "description": "Point of sale for restaurants, shops, hotels and more.",
-  "author": "SokoFlow",
+  "author": "MarketFlow",
   "private": true,
   "main": "dist-electron/main.js",
   "scripts": {

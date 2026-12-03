@@ -5,27 +5,27 @@ const { escapeHtml, renderLayout, LINKS } = require("../layout");
 const purposeCopy = {
   REGISTER: {
     heading: "Register",
-    subject: "Register your SokoFlow account",
-    message: "Use this code to complete your SokoFlow registration.",
+    subject: "Register your MarketFlow account",
+    message: "Use this code to complete your MarketFlow registration.",
   },
   LOGIN: {
     heading: "Login",
-    subject: "Your SokoFlow login code",
-    message: "Use this code to complete your SokoFlow login.",
+    subject: "Your MarketFlow login code",
+    message: "Use this code to complete your MarketFlow login.",
   },
   EMAIL_MFA: {
     heading: "Verify",
-    subject: "Verify your SokoFlow sign-in",
+    subject: "Verify your MarketFlow sign-in",
     message: "Use this code to verify your identity.",
   },
   RESET_PASSWORD: {
     heading: "Reset Password",
-    subject: "Reset your SokoFlow password",
-    message: "Use this code to reset your SokoFlow password.",
+    subject: "Reset your MarketFlow password",
+    message: "Use this code to reset your MarketFlow password.",
   },
   REAUTH: {
     heading: "Confirm it's you",
-    subject: "Confirm it's you on SokoFlow",
+    subject: "Confirm it's you on MarketFlow",
     message:
       "Use this code to confirm it's you before changing your security settings.",
   },

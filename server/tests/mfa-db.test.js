@@ -25,7 +25,7 @@ const totp = require("../src/modules/auth/utils/totp");
 
 const PASSWORD = "Integration-Pass-01";
 const WRONG_BACKUP = "AAAAA-AAAAA";
-const email = `mfa-${randomUUID()}@test.sokoflows.com`;
+const email = `mfa-${randomUUID()}@test.marketflows.com`;
 let userId;
 let accessToken;
 let secret;
@@ -94,7 +94,7 @@ describe("two-factor sign-in against a real database", { skip: !hasDb }, () => {
     assert.equal(setup.status, 200);
     secret = setup.body.data.secret;
     assert.ok(
-      setup.body.data.otpauthUrl.startsWith("otpauth://totp/SokoFlow:"),
+      setup.body.data.otpauthUrl.startsWith("otpauth://totp/MarketFlow:"),
     );
 
     const wrong = await authed("post", "/mfa/authenticator/enable").send({

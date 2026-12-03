@@ -5,7 +5,7 @@ import { pageMetadata } from "@/lib/metadata";
 export const metadata: Metadata = pageMetadata({
   title: "Features",
   description:
-    "Sales, payments, stock, orders, multiple locations, team roles, reports, hotel reservations and offline mode: everything SokoFlow does.",
+    "Sales, payments, stock, orders, multiple locations, team roles, reports, hotel reservations and offline mode: everything MarketFlow does.",
   path: "/features/",
 });
 
@@ -13,7 +13,7 @@ export default function FeaturesPage() {
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-16">
       <h1 className="text-4xl font-semibold tracking-tight">
-        SokoFlow features
+        MarketFlow features
       </h1>
       <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
         One app for selling, managing stock and running your team, from a single

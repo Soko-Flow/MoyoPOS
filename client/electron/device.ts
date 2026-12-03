@@ -41,7 +41,7 @@ export async function getDevice(): Promise<Device> {
 
   cached = {
     id,
-    name: (os.hostname() || "SokoFlow desktop").slice(0, 100),
+    name: (os.hostname() || "MarketFlow desktop").slice(0, 100),
     platform,
     appVersion: app.getVersion(),
   };

@@ -61,7 +61,7 @@ export default function DesktopHome() {
       >
         <span className="inline-flex items-center gap-2 border bg-background px-3 py-1 text-xs">
           <SparklesIcon className="size-3.5" />
-          {firstName ? `Welcome, ${firstName}` : "Welcome to SokoFlow"}
+          {firstName ? `Welcome, ${firstName}` : "Welcome to MarketFlow"}
         </span>
         <h1 className="text-3xl font-semibold tracking-tight">
           Ready to sell today?
@@ -77,7 +77,7 @@ export default function DesktopHome() {
         )}
       >
         <SearchIcon className="size-4" />
-        <span className="flex-1 text-left">Search SokoFlow</span>
+        <span className="flex-1 text-left">Search MarketFlow</span>
         <KbdGroup>
           <Kbd>Ctrl</Kbd>
           <Kbd>K</Kbd>

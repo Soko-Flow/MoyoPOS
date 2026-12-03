@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer } from "electron";
 const invoke = (channel: string, arg?: unknown) =>
   ipcRenderer.invoke(channel, arg);
 
-contextBridge.exposeInMainWorld("sokoflow", {
+contextBridge.exposeInMainWorld("marketflow", {
   app: {
     getDevice: () => ipcRenderer.invoke("app:device"),
   },

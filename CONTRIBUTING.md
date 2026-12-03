@@ -1,4 +1,4 @@
-# Contributing to SokoFlow
+# Contributing to MarketFlow
 
 ## Branch flow
 

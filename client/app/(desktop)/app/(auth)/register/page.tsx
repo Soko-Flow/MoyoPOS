@@ -14,14 +14,14 @@ export default function RegisterPage() {
           Create your account
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Set up SokoFlow for your business in a few minutes.
+          Set up MarketFlow for your business in a few minutes.
         </p>
       </div>
 
       <RegisterForm />
 
       <p className="text-center text-xs text-balance text-muted-foreground">
-        By creating an account, you agree to SokoFlow&apos;s{" "}
+        By creating an account, you agree to MarketFlow&apos;s{" "}
         <a
           href={absoluteUrl("/legal/terms/")}
           target="_blank"

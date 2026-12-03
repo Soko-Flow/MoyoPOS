@@ -53,7 +53,7 @@ const schema = z.object({
     (v) => (v === "" ? undefined : v),
     z.string().url().optional(),
   ),
-  QUEUE_PREFIX: z.string().min(1).default("sokoflow:bull"),
+  QUEUE_PREFIX: z.string().min(1).default("marketflow:bull"),
   R2_ACCOUNT_ID: optionalString,
   R2_ACCESS_KEY_ID: optionalString,
   R2_SECRET_ACCESS_KEY: optionalString,
@@ -69,8 +69,8 @@ const schema = z.object({
   AUTH_REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   AUTH_OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   AUTH_OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
-  AUTH_TOKEN_ISSUER: z.string().min(1).default("sokoflow-server"),
-  AUTH_TOKEN_AUDIENCE: z.string().min(1).default("sokoflow-api"),
+  AUTH_TOKEN_ISSUER: z.string().min(1).default("marketflow-server"),
+  AUTH_TOKEN_AUDIENCE: z.string().min(1).default("marketflow-api"),
   SMTP_HOST: optionalString,
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_SECURE: z
@@ -83,7 +83,7 @@ const schema = z.object({
     (value) => (value === "" ? undefined : value),
     z.string().email().optional(),
   ),
-  SMTP_FROM_NAME: z.string().trim().min(1).default("SokoFlow"),
+  SMTP_FROM_NAME: z.string().trim().min(1).default("MarketFlow"),
   AUTH_OTP_RESEND_COOLDOWN_SECONDS: z.coerce
     .number()
     .int()
@@ -97,7 +97,7 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   PASSKEY_RP_ID: optionalString,
-  PASSKEY_RP_NAME: z.string().trim().min(1).default("SokoFlow"),
+  PASSKEY_RP_NAME: z.string().trim().min(1).default("MarketFlow"),
   PASSKEY_ORIGINS: z
     .string()
     .default("")
@@ -114,7 +114,7 @@ const schema = z.object({
     .default(300),
   AUTH_MAX_PASSKEYS: z.coerce.number().int().positive().default(10),
   AUTH_MFA_ENCRYPTION_KEY: optionalString,
-  AUTH_MFA_ISSUER: z.string().trim().min(1).default("SokoFlow"),
+  AUTH_MFA_ISSUER: z.string().trim().min(1).default("MarketFlow"),
   AUTH_MFA_LOGIN_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   AUTH_REAUTH_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(600),
   AUTH_APPROVAL_TTL_SECONDS: z.coerce.number().int().positive().default(300),

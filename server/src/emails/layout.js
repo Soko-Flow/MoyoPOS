@@ -1,4 +1,4 @@
-const SITE_URL = "https://sokoflows.com";
+const SITE_URL = "https://marketflows.com";
 
 const LOGO_URL =
   "https://res.cloudinary.com/jfrxjwer/image/upload/v1796039452/black-icon.png";
@@ -48,7 +48,7 @@ function renderLayout({ title, bodyHtml }) {
                     <td style="vertical-align:middle;padding-right:9px;">
                       <a href="${SITE_URL}" target="_blank" rel="noopener" style="text-decoration:none;">
                         <img src="${LOGO_URL}"
-                             width="28" height="28" alt="SokoFlow"
+                             width="28" height="28" alt="MarketFlow"
                              style="display:block;width:28px;height:28px;border:0;">
                       </a>
                     </td>
@@ -74,7 +74,7 @@ function renderLayout({ title, bodyHtml }) {
             </tr>
             <tr>
               <td style="padding:8px 8px 0;color:#888888;font-size:11px;line-height:1.6;">
-                © ${year} SokoFlow. All rights reserved.
+                © ${year} MarketFlow. All rights reserved.
               </td>
             </tr>
           </table>

@@ -2,7 +2,7 @@ import { AuthProvider } from "@/providers/auth-provider";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: { absolute: "SokoFlow" },
+  title: { absolute: "MarketFlow" },
   robots: { index: false, follow: false },
 };
 

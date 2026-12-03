@@ -12,14 +12,14 @@ export default function LoginPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Sign in to your SokoFlow account.
+          Sign in to your MarketFlow account.
         </p>
       </div>
 
       <LoginForm />
 
       <p className="text-center text-xs text-balance text-muted-foreground">
-        By continuing, you agree to SokoFlow&apos;s{" "}
+        By continuing, you agree to MarketFlow&apos;s{" "}
         <a
           href={absoluteUrl("/legal/terms/")}
           target="_blank"
