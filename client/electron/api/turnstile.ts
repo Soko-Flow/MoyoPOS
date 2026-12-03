@@ -47,8 +47,8 @@ export function getTurnstileToken(
   const win = new BrowserWindow({
     parent,
     modal: Boolean(parent),
-    width: 360,
-    height: 220,
+    width: 400,
+    height: 340,
     show: false,
     resizable: false,
     minimizable: false,
