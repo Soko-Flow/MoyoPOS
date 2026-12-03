@@ -69,6 +69,7 @@ async function authenticate(req, res, next) {
       session.authMethod === "PASSKEY" || Boolean(session.mfaVerifiedAt),
     deviceId: session.deviceId,
     deviceName: session.deviceName,
+    tokenExpiresAt: claims.expiresAt,
   };
   next();
 }

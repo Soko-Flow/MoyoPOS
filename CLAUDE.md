@@ -199,6 +199,16 @@ The rules in AGENTS.md come first. In short: this repo is **read-only for Claude
   - Telling the browser to forget a passkey the server deleted (otherwise Windows still offers it and sign-in returns 401).
   - What account deletion does to business data once companies exist.
 
+### Notifications (`src/modules/notifications`)
+
+- Tables `notifications` (`Notification`: `seq` BIGSERIAL for stream resume, `type`, `category`, `priority`, rendered plain-text `title`/`body`, `link`, allow-listed `data`, `readAt`) and `notification_preferences` (`(userId, category, channel)`, only changes from the defaults are stored).
+- Catalogue `notification.types.js` (like `security.events.js`): each type has a category, a priority, a `fields` allow-list and `render(data)` → `{ title, body, link }`. Add the type there first. Categories list their channels (`IN_APP`, `DESKTOP`, `EMAIL`); `IN_APP` is always locked on, and `SECURITY` email is locked on (sent by the existing auth emails). Only categories with a type are shown (today `SECURITY`).
+- `notify(type, { userId, data }, db?)`: best effort without `db` (writes and dispatches, never throws); with a transaction client it writes and throws, and the caller runs `dispatch(rows)` after the commit. Today: new-device sign-in, password changed/reset, passkey added/removed, 2FA changes (incl. admin reset) and refresh-token reuse, next to their emails.
+- Routes `/api/v1/notifications` (`authenticate` + `userLimiter`): `GET /` (`?page&limit&unread&category`, paginated), `GET /unread-count`, `POST /:id/read`, `POST /read-all`, `DELETE /:id`, `GET`/`PUT /preferences` (400 `NOTIFICATION_CHANNEL_REQUIRED` / `NOTIFICATION_CHANNEL_UNAVAILABLE`), `GET /stream`.
+- Stream: Server-Sent Events, `Cache-Control: no-cache, no-transform` (skips compression). Events: `ready { unreadCount, truncated }`, `notification` (id = `seq`, plus `desktop`), `read { ids } | { all }`, `removed { id }`, `expired`. Heartbeat comment every `NOTIFICATION_HEARTBEAT_SECONDS`. It ends when the access token expires (`req.user.tokenExpiresAt`); the client reconnects with a new token and `Last-Event-ID` to get up to 100 missed notifications (toasts only for those under 2 minutes old). At most `NOTIFICATION_STREAM_MAX_PER_USER` per user; the oldest is closed.
+- Fan-out: `notification.hub.js` publishes on Redis channel `marketflow:notifications`; every API process subscribes once (`notify-sub` connection) and writes to its own streams. Without Redis it delivers in-process. Shutdown calls `closeStreams()` before `server.close`.
+- Retention: the maintenance job deletes read notifications older than `NOTIFICATION_RETENTION_DAYS` (90) and any older than `NOTIFICATION_UNREAD_RETENTION_DAYS` (180).
+
 ## Tests
 
 - Every test file starts with `require("./helpers/setup")`, which empties external services (`DATABASE_URL`, `REDIS_URL`, R2, Turnstile, Sentry). Override env vars after that line and before requiring app code, because `env.js` is parsed once per process (for example `AUTH_ACCESS_TOKEN_SECRET`, `AUTH_MFA_ENCRYPTION_KEY`, `PASSKEY_*`). dotenv doesn't overwrite variables that are already set, so setting one to `""` in a test keeps a value from `.env` out.

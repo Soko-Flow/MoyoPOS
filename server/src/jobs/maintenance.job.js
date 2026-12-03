@@ -4,6 +4,9 @@ const config = require("../modules/auth/auth.config");
 const { verifyChain } = require("../modules/security/security.service");
 const logger = require("../lib/logger").child({ module: "jobs.maintenance" });
 const JOB_NAMES = require("../queues/jobNames");
+const {
+  deleteOld: deleteOldNotifications,
+} = require("../modules/notifications/notification.service");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -62,6 +65,8 @@ async function cleanupExpiredTokens(job) {
   });
   await job.updateProgress(100);
 
+  const notifications = await deleteOldNotifications(now);
+
   const removed = {
     challenges: challenges.count,
     pendingUsers: pendingUsers.count,
@@ -72,6 +77,7 @@ async function cleanupExpiredTokens(job) {
     mfaLogins: mfaLogins.count,
     actionApprovals: actionApprovals.count,
     securityEvents: securityEvents.count,
+    notifications,
   };
   logger.info({ jobId: job.id, ...removed }, "Expired auth data cleaned");
 

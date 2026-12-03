@@ -26,8 +26,16 @@ async function listLinkedAccounts(userId) {
 }
 
 /** Links a Google account to a signed-in user after a PKCE code exchange. */
-async function linkGoogle(userId, { code, codeVerifier, redirectUri }, context) {
-  const profile = await google.exchangeCode({ code, codeVerifier, redirectUri });
+async function linkGoogle(
+  userId,
+  { code, codeVerifier, redirectUri },
+  context,
+) {
+  const profile = await google.exchangeCode({
+    code,
+    codeVerifier,
+    redirectUri,
+  });
   const prisma = getPrisma();
 
   const owner = await prisma.oAuthAccount.findUnique({
@@ -40,7 +48,10 @@ async function linkGoogle(userId, { code, codeVerifier, redirectUri }, context) 
     select: { userId: true },
   });
   if (owner?.userId === userId) {
-    throw conflict("OAUTH_ALREADY_LINKED", "This Google account is already linked");
+    throw conflict(
+      "OAUTH_ALREADY_LINKED",
+      "This Google account is already linked",
+    );
   }
   if (owner) {
     throw conflict(

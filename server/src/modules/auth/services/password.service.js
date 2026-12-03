@@ -23,6 +23,7 @@ const {
   formatLocation,
 } = require("./session.service");
 const { recordEvent } = require("../../security/security.service");
+const notifications = require("../../notifications/notification.service");
 
 const PURPOSE = "PASSWORD_RESET";
 
@@ -58,6 +59,10 @@ async function queuePasswordChangedEmail(user, action, { ip }, now) {
     );
     Sentry.captureException(err);
   }
+  await notifications.notify("security.password_changed", {
+    userId: user.id,
+    data: { action },
+  });
 }
 
 async function requestPasswordReset({ email }, context = {}) {

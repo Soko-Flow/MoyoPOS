@@ -11,6 +11,7 @@ const JOB_NAMES = require("../../../queues/jobNames");
 const { formatTime, formatLocation } = require("./session.service");
 const { recordEvent } = require("../../security/security.service");
 const config = require("../auth.config");
+const notifications = require("../../notifications/notification.service");
 
 const noPasskeys = () =>
   new AppError("Add a passkey first", {
@@ -113,6 +114,10 @@ async function queuePasskeyEmail(user, action, passkeyName, { ip }, now) {
     logger.error({ err, userId: user.id }, "Could not queue passkey email");
     Sentry.captureException(err);
   }
+  await notifications.notify(
+    action === "added" ? "security.passkey_added" : "security.passkey_removed",
+    { userId: user.id, data: { name: passkeyName ?? "Passkey" } },
+  );
 }
 
 async function startRegistration(userId) {

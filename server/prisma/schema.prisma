@@ -58,6 +58,25 @@ enum SecurityEventOutcome {
   FAILURE
 }
 
+enum NotificationCategory {
+  SECURITY
+  ACCOUNT
+  SYSTEM
+  BUSINESS
+}
+
+enum NotificationChannel {
+  IN_APP
+  DESKTOP
+  EMAIL
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
 // =============================== MODELS ========================
 
 model User {
@@ -72,17 +91,19 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  role               Role?               @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  oauthAccounts      OAuthAccount[]
-  mfaMethods         UserMfaMethod[]
-  emailChallenges    EmailChallenge[]
-  sessions           AuthSession[]
-  passkeys           Passkey[]
-  recoveryCodes      RecoveryCode[]
-  devices            UserDevice[]
-  webauthnChallenges WebAuthnChallenge[]
-  mfaLogins          MfaLogin[]
-  actionApprovals    ActionApproval[]
+  role                    Role?                    @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  oauthAccounts           OAuthAccount[]
+  mfaMethods              UserMfaMethod[]
+  emailChallenges         EmailChallenge[]
+  sessions                AuthSession[]
+  passkeys                Passkey[]
+  recoveryCodes           RecoveryCode[]
+  devices                 UserDevice[]
+  webauthnChallenges      WebAuthnChallenge[]
+  mfaLogins               MfaLogin[]
+  actionApprovals         ActionApproval[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -329,4 +350,39 @@ model ActionApproval {
   @@index([userId])
   @@index([expiresAt])
   @@map("action_approvals")
+}
+
+model Notification {
+  id        String               @id @default(uuid())
+  seq       BigInt               @unique @default(autoincrement())
+  userId    String
+  type      String
+  category  NotificationCategory
+  priority  NotificationPriority @default(NORMAL)
+  title     String
+  body      String
+  link      String?
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime             @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, seq])
+  @@index([userId, readAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId    String
+  category  NotificationCategory
+  channel   NotificationChannel
+  enabled   Boolean
+  updatedAt DateTime             @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, category, channel])
+  @@map("notification_preferences")
 }

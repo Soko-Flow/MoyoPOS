@@ -124,6 +124,18 @@ const schema = z.object({
     .int()
     .min(90, "Keep security events for at least 90 days")
     .default(365),
+  NOTIFICATION_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
+  NOTIFICATION_UNREAD_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(180),
+  NOTIFICATION_STREAM_MAX_PER_USER: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(5),
+  NOTIFICATION_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).default(25),
 });
 
 const result = schema.safeParse(process.env);
