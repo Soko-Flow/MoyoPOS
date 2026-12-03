@@ -36,7 +36,7 @@ type MfaRequiredResponse = {
 };
 
 export type AuthState = "unknown" | "signedIn" | "signedOut";
-export type AccessToken = { token: string; expiresAt: number }; 
+export type AccessToken = { token: string; expiresAt: number };
 
 export type SignInResult =
   | {
@@ -53,8 +53,8 @@ export type SignInResult =
       isNewUser?: boolean;
     };
 
-const REFRESH_BEFORE_MS = 60_000; 
-const MIN_VALID_MS = 30_000; 
+const REFRESH_BEFORE_MS = 60_000;
+const MIN_VALID_MS = 30_000;
 const RETRY_DELAYS_MS = [5_000, 15_000, 30_000, 60_000];
 
 let state: AuthState = "unknown";
@@ -173,7 +173,7 @@ export async function getAccessToken(
   return refresh();
 }
 
-async function finishSignIn(
+export async function finishSignIn(
   data: SignedInResponse | MfaRequiredResponse,
 ): Promise<SignInResult> {
   if ("mfaRequired" in data && data.mfaRequired) {
@@ -260,4 +260,28 @@ export async function logout(): Promise<void> {
   await signOutLocally();
   if (refreshToken)
     await post("/auth/logout", { refreshToken }).catch(() => undefined);
+}
+
+export async function authedPost<T>(url: string, body?: unknown): Promise<T> {
+  let token = await getAccessToken();
+  for (let attempt = 0; ; attempt++) {
+    if (!token) {
+      throw new HttpError({
+        status: 401,
+        code: "SIGNED_OUT",
+        message: "Please sign in again.",
+      });
+    }
+    try {
+      return await post<T>(url, body, {
+        headers: { Authorization: `Bearer ${token.token}` },
+      });
+    } catch (error) {
+      if (attempt === 0 && toErrorBody(error).status === 401) {
+        token = await getAccessToken(token.token);
+        continue;
+      }
+      throw error;
+    }
+  }
 }

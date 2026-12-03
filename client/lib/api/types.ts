@@ -49,3 +49,27 @@ export type Me = {
   emailVerifiedAt: string | null;
   createdAt: string;
 };
+
+export type AuthSession = {
+  id: string;
+  deviceName: string | null;
+  ipAddress: string | null;
+  country: string | null;
+  city: string | null;
+  createdAt: string;
+  lastSeenAt: string | null;
+  platform: string | null;
+  appVersion: string | null;
+  current: boolean;
+};
+
+export type Passkey = {
+  id: string;
+  name: string;
+  deviceType: string;
+  synced: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+};
+
+export type TurnstileAction = "register" | "resend-code" | "forgot-password";

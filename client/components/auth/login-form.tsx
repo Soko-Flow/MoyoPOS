@@ -2,12 +2,15 @@
 
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, EyeIcon, EyeOffIcon, Fingerprint } from "lucide-react";
 import {
-  AuthError,
+  BrowserWaitHint,
   EMAIL,
   ENTER,
+  errorsFor,
   GoogleIcon,
+  isCancelled,
   messageFor,
 } from "@/components/auth/shared";
 import { Button } from "@/components/ui/button";
@@ -26,34 +29,12 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { useRouter } from "next/navigation";
-import { setPendingVerification, type MfaMethod } from "@/lib/auth-flow";
+import { authApi, isApiError } from "@/lib/api";
+import type { SignInResult } from "@/lib/api";
+import { setPendingVerification } from "@/lib/auth-flow";
 
 type Step = "choose" | "email" | "password";
 type Errors = { email?: string; password?: string; form?: string };
-type LoginResult =
-  | {
-      mfaRequired: true;
-      mfaToken: string;
-      methods: MfaMethod[];
-      emailCodeSent: boolean;
-      expiresAt: string;
-    }
-  | { mfaRequired?: false };
-
-async function submitLogin(_values: {
-  email: string;
-  password: string;
-}): Promise<LoginResult> {
-  throw new AuthError("NOT_CONNECTED");
-}
-async function startGoogleSignIn(): Promise<LoginResult> {
-  throw new AuthError("NOT_CONNECTED");
-}
-
-async function startPasskeySignIn(): Promise<LoginResult> {
-  throw new AuthError("NOT_CONNECTED");
-}
 
 export function LoginForm() {
   const [step, setStep] = useState<Step>("choose");
@@ -71,45 +52,36 @@ export function LoginForm() {
     setStep(next);
   }
 
-  function finish(result: LoginResult) {
-    if (result.mfaRequired) {
-      const { mfaToken, methods, emailCodeSent, expiresAt } = result;
+  function finish(result: SignInResult) {
+    if (result.status === "mfaRequired") {
+      const { methods, emailCodeSent, expiresAt } = result;
       setPendingVerification({
         kind: "mfa",
-        mfaToken,
         methods,
         emailCodeSent,
         expiresAt,
       });
       router.push("/app/verify/");
-      return;
     }
-    router.replace("/app/");
   }
 
-  async function onGoogle() {
+  async function onBrowserSignIn(
+    kind: "google" | "passkey",
+    run: () => Promise<SignInResult>,
+  ) {
     setErrors({});
-    setPending("google");
+    setPending(kind);
     try {
-      finish(await startGoogleSignIn());
+      finish(await run());
     } catch (error) {
-      setErrors({ form: messageFor(error) });
+      if (!isCancelled(error)) setErrors({ form: messageFor(error) });
     } finally {
       setPending(null);
     }
   }
 
-  async function onPasskey() {
-    setErrors({});
-    setPending("passkey");
-    try {
-      finish(await startPasskeySignIn());
-    } catch (error) {
-      setErrors({ form: messageFor(error) });
-    } finally {
-      setPending(null);
-    }
-  }
+  const onGoogle = () => onBrowserSignIn("google", authApi.signInWithGoogle);
+  const onPasskey = () => onBrowserSignIn("passkey", authApi.signInWithPasskey);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,9 +108,9 @@ export function LoginForm() {
     setErrors({});
     setPending("password");
     try {
-      finish(await submitLogin({ email, password }));
+      finish(await authApi.login(email, password));
     } catch (error) {
-      if (error instanceof AuthError && error.code === "EMAIL_NOT_VERIFIED") {
+      if (isApiError(error, "EMAIL_NOT_VERIFIED")) {
         setPendingVerification({
           kind: "email",
           email,
@@ -147,7 +119,7 @@ export function LoginForm() {
         router.push("/app/verify/");
         return;
       }
-      setErrors({ form: messageFor(error) });
+      setErrors(errorsFor(error, ["email", "password"] as const));
     } finally {
       setPending(null);
     }
@@ -191,6 +163,9 @@ export function LoginForm() {
           Continue with email
         </Button>
 
+        {pending === "google" || pending === "passkey" ? (
+          <BrowserWaitHint />
+        ) : null}
         {errors.form ? <FieldError>{errors.form}</FieldError> : null}
       </div>
     );

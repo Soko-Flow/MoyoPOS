@@ -19,6 +19,13 @@ contextBridge.exposeInMainWorld("sokoflow", {
       invoke("auth:mfa-verify", input),
     sendMfaEmailCode: () => invoke("auth:mfa-email"),
     logout: () => invoke("auth:logout"),
+    signInWithGoogle: () => invoke("auth:google"),
+    signInWithPasskey: () => invoke("auth:passkey-login"),
+    getTurnstileToken: (input: { action: string }) =>
+      invoke("auth:turnstile", input),
+    addPasskey: (input?: { name?: string }) =>
+      invoke("auth:passkey-add", input),
+    cancelBrowserFlow: () => invoke("auth:browser-cancel"),
     onChange: (callback: (state: string) => void) => {
       const listener = (_event: unknown, state: string) => callback(state);
       ipcRenderer.on("auth:changed", listener);

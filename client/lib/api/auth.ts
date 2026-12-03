@@ -5,10 +5,13 @@ import { ENDPOINTS, HEADERS } from "./constants";
 import { clearAccessToken } from "./session";
 import type {
   ApiEnvelope,
+  AuthSession,
   MfaMethod,
   Me,
   PageMeta,
+  Passkey,
   SignInResult,
+  TurnstileAction,
 } from "./types";
 
 const E = ENDPOINTS.auth;
@@ -19,14 +22,13 @@ async function unwrap<T>(
   return (await request).data?.data as T;
 }
 
-type ChallengeOptions = { turnstileToken?: string };
-
-const challengeHeaders = (options?: ChallengeOptions) =>
-  options?.turnstileToken
-    ? { [HEADERS.turnstile]: options.turnstileToken }
-    : undefined;
+async function turnstileHeaders(action: TurnstileAction) {
+  const token = await viaBridge((b) => b.auth.getTurnstileToken({ action }));
+  return token ? { [HEADERS.turnstile]: token } : undefined;
+}
 
 export const authApi = {
+
   login: (email: string, password: string): Promise<SignInResult> =>
     viaBridge((b) => b.auth.login({ email, password })),
 
@@ -44,38 +46,45 @@ export const authApi = {
     await viaBridge((b) => b.auth.logout());
   },
 
-  register: (
-    body: { name: string; email: string; password: string },
-    options?: ChallengeOptions,
-  ): Promise<{ message: string }> =>
+  signInWithGoogle: (): Promise<SignInResult> =>
+    viaBridge((b) => b.auth.signInWithGoogle()),
+
+  signInWithPasskey: (): Promise<SignInResult> =>
+    viaBridge((b) => b.auth.signInWithPasskey()),
+
+  addPasskey: (name?: string): Promise<Passkey> =>
+    viaBridge((b) => b.auth.addPasskey(name ? { name } : undefined)),
+
+  cancelBrowserFlow: (): Promise<void> =>
+    viaBridge((b) => b.auth.cancelBrowserFlow()),
+
+  register: async (body: {
+    name: string;
+    email: string;
+    password: string;
+  }): Promise<{ message: string }> =>
     unwrap(
-      api.post(E.register, body, {
+      api.post<ApiEnvelope<{ message: string }>>(E.register, body, {
         skipAuth: true,
-        headers: challengeHeaders(options),
+        headers: await turnstileHeaders("register"),
       }),
     ),
 
-  resendCode: (
-    email: string,
-    options?: ChallengeOptions,
-  ): Promise<{ message: string }> =>
+  resendCode: async (email: string): Promise<{ message: string }> =>
     unwrap(
-      api.post(
+      api.post<ApiEnvelope<{ message: string }>>(
         E.resendCode,
         { email },
-        { skipAuth: true, headers: challengeHeaders(options) },
+        { skipAuth: true, headers: await turnstileHeaders("resend-code") },
       ),
     ),
 
-  forgotPassword: (
-    email: string,
-    options?: ChallengeOptions,
-  ): Promise<{ message: string }> =>
+  forgotPassword: async (email: string): Promise<{ message: string }> =>
     unwrap(
-      api.post(
+      api.post<ApiEnvelope<{ message: string }>>(
         E.forgotPassword,
         { email },
-        { skipAuth: true, headers: challengeHeaders(options) },
+        { skipAuth: true, headers: await turnstileHeaders("forgot-password") },
       ),
     ),
 
@@ -84,19 +93,33 @@ export const authApi = {
     code: string;
     newPassword: string;
   }): Promise<unknown> =>
-    unwrap(api.post(E.resetPassword, body, { skipAuth: true })),
+    unwrap(
+      api.post<ApiEnvelope<unknown>>(E.resetPassword, body, { skipAuth: true }),
+    ),
 
-  me: (): Promise<Me> => unwrap(api.get(E.me)),
+  me: (): Promise<Me> => unwrap(api.get<ApiEnvelope<Me>>(E.me)),
 
   changePassword: (body: {
     currentPassword: string;
     newPassword: string;
-  }): Promise<unknown> => unwrap(api.post(E.changePassword, body)),
+  }): Promise<unknown> =>
+    unwrap(api.post<ApiEnvelope<unknown>>(E.changePassword, body)),
 
-  listSessions: (): Promise<unknown[]> => unwrap(api.get(E.sessions)),
+  listSessions: (): Promise<AuthSession[]> =>
+    unwrap(api.get<ApiEnvelope<AuthSession[]>>(E.sessions)),
 
   revokeSession: async (id: string): Promise<void> => {
     await api.delete(E.session(id));
+  },
+
+  revokeOtherSessions: (): Promise<{ revoked: number }> =>
+    unwrap(api.delete<ApiEnvelope<{ revoked: number }>>(E.sessions)),
+
+  listPasskeys: (): Promise<Passkey[]> =>
+    unwrap(api.get<ApiEnvelope<Passkey[]>>(E.passkeys)),
+
+  removePasskey: async (id: string): Promise<void> => {
+    await api.delete(E.passkey(id));
   },
 
   activity: async (

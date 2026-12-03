@@ -1,6 +1,9 @@
 import { ipcMain } from "electron";
 import type { IpcMainInvokeEvent } from "electron";
 import { HttpError, toErrorBody } from "./http";
+import { cancelBrowserFlow } from "./browser-flow";
+import { signInWithGoogle } from "./google";
+import { addPasskey, signInWithPasskey } from "./passkey";
 import {
   getAccessToken,
   getState,
@@ -10,6 +13,8 @@ import {
   verifyEmail,
   verifyMfa,
 } from "./session";
+import { getTurnstileToken, TURNSTILE_ACTIONS } from "./turnstile";
+import type { TurnstileAction } from "./turnstile";
 
 type Guard = (event: IpcMainInvokeEvent) => void;
 
@@ -81,4 +86,21 @@ export function registerAuthIpc(assertSender: Guard) {
   handle("auth:mfa-email", () => sendMfaEmailCode());
 
   handle("auth:logout", () => logout());
+
+  handle("auth:google", () => signInWithGoogle());
+
+  handle("auth:passkey-login", () => signInWithPasskey());
+
+  handle("auth:passkey-add", (arg) => {
+    const name = field(arg, "name");
+    return addPasskey(name === undefined ? undefined : str(name, 60));
+  });
+
+  handle("auth:browser-cancel", async () => cancelBrowserFlow());
+
+  handle("auth:turnstile", (arg) => {
+    const action = field(arg, "action");
+    if (!TURNSTILE_ACTIONS.includes(action as TurnstileAction)) badInput();
+    return getTurnstileToken(action as TurnstileAction);
+  });
 }

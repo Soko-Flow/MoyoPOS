@@ -7,7 +7,7 @@ const LINKS: Record<string, { text: string; label: string; href: string }> = {
   "/app/login": {
     text: "No account yet?",
     label: "Create one",
-    href: "/app/verify/",
+    href: "/app/register/",
   },
   "/app/register": {
     text: "Already have an account?",

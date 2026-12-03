@@ -1,3 +1,5 @@
+import { authApi, isApiError, toApiError } from "@/lib/api";
+
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const PASSWORD_MIN = 15;
@@ -12,30 +14,79 @@ const AUTH_ERRORS: Record<string, string> = {
     "Your email isn't verified yet. We've sent you a new code.",
   ACCOUNT_SUSPENDED: "This account is suspended. Contact support for help.",
   TOO_MANY_REQUESTS: "Too many attempts. Wait a few minutes and try again.",
-  INVALID_CODE:
-    "That code is wrong or has expired. Check the latest email or send a new code.",
+  INVALID_CODE: "That code is wrong or has expired. Check it and try again.",
+  MFA_TOKEN_INVALID: "This sign-in has expired. Please sign in again.",
   GOOGLE_AUTH_FAILED: "Google sign-in didn't work. Please try again.",
   GOOGLE_EMAIL_NOT_VERIFIED:
     "Verify your email with Google first, then try again.",
   GOOGLE_NOT_CONFIGURED: "Google sign-in isn't available right now.",
+  PASSKEY_AUTH_FAILED:
+    "That passkey didn't work. Try again or use another way to sign in.",
+  PASSKEY_FAILED:
+    "Your browser couldn't use a passkey. Try again or use another way to sign in.",
+  PASSKEY_EXISTS: "This passkey is already added.",
+  PASSKEY_LIMIT: "You've reached the passkey limit. Remove one first.",
+  TURNSTILE_TIMEOUT: "The human check took too long. Please try again.",
+  PASSKEY_REGISTRATION_FAILED:
+    "The passkey couldn't be added. Please try again.",
+  PASSKEYS_NOT_CONFIGURED: "Passkeys aren't available right now.",
+  REAUTH_REQUIRED:
+    "For your security, sign in again before making this change.",
+  BROWSER_TIMEOUT: "The browser step took too long. Please try again.",
+  BROWSER_OPEN_FAILED: "SokoFlow couldn't open your browser.",
   TURNSTILE_REQUIRED: "We couldn't confirm you're human. Please try again.",
   TURNSTILE_FAILED: "We couldn't confirm you're human. Please try again.",
   TURNSTILE_NOT_CONFIGURED: "Sign-up isn't available right now.",
-  MFA_TOKEN_INVALID: "This sign-in has expired. Please sign in again.",
+  VALIDATION_ERROR: "Some details aren't valid. Check them and try again.",
+  NETWORK_ERROR:
+    "Can't reach SokoFlow. Check your internet connection and try again.",
+  TIMEOUT: "SokoFlow took too long to answer. Please try again.",
+  EXTERNAL_SERVICE_ERROR:
+    "A service SokoFlow depends on isn't answering. Try again in a moment.",
+  DESKTOP_ONLY: "Sign-in only works in the SokoFlow desktop app.",
 };
 
-export class AuthError extends Error {
-  constructor(public code: string) {
-    super(code);
-  }
+export function messageFor(error: unknown): string {
+  const apiError = toApiError(error);
+  if (AUTH_ERRORS[apiError.code]) return AUTH_ERRORS[apiError.code];
+  if (apiError.status >= 500)
+    return "SokoFlow is having trouble right now. Try again in a moment.";
+  return "Something went wrong. Please try again.";
 }
 
-export function messageFor(error: unknown): string {
-  const code = error instanceof AuthError ? error.code : "UNKNOWN";
-  if (AUTH_ERRORS[code]) return AUTH_ERRORS[code];
-  if (code === "NOT_CONNECTED")
-    return "This isn't connected to the server yet.";
-  return "Something went wrong. Check your connection and try again.";
+export function isCancelled(error: unknown): boolean {
+  return isApiError(error, "BROWSER_CANCELLED");
+}
+
+export function errorsFor<K extends string>(
+  error: unknown,
+  fields: readonly K[],
+): Partial<Record<K | "form", string>> {
+  const result: Partial<Record<K | "form", string>> = {};
+  if (isApiError(error, "VALIDATION_ERROR")) {
+    const byField = error.fieldErrors;
+    for (const field of fields) {
+      if (byField[field]) result[field] = byField[field];
+    }
+    if (Object.keys(result).length > 0) return result;
+  }
+  result.form = messageFor(error);
+  return result;
+}
+
+export function BrowserWaitHint() {
+  return (
+    <p className="text-center text-sm text-muted-foreground">
+      Finish in your browser, then come back here.{" "}
+      <button
+        type="button"
+        className="text-foreground underline-offset-4 hover:underline"
+        onClick={() => void authApi.cancelBrowserFlow().catch(() => undefined)}
+      >
+        Cancel
+      </button>
+    </p>
+  );
 }
 
 export function GoogleIcon() {

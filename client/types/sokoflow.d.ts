@@ -38,7 +38,14 @@ declare global {
         }): Promise<IpcResult<SignInResult>>;
         sendMfaEmailCode(): Promise<IpcResult<{ sent: boolean }>>;
         logout(): Promise<IpcResult<void>>;
+        signInWithGoogle(): Promise<IpcResult<SignInResult>>;
+        signInWithPasskey(): Promise<IpcResult<SignInResult>>;
+        addPasskey(input?: { name?: string }): Promise<IpcResult<Passkey>>;
+        cancelBrowserFlow(): Promise<IpcResult<void>>;
         onChange(callback: (state: AuthState) => void): () => void;
+        getTurnstileToken(input: {
+          action: TurnstileAction;
+        }): Promise<IpcResult<string | null>>;
       };
     };
   }

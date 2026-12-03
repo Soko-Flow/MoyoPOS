@@ -25,5 +25,7 @@ export const ENDPOINTS = {
     session: (id: string) => `/auth/sessions/${encodeURIComponent(id)}`,
     changePassword: "/auth/change-password",
     activity: "/auth/activity",
+    passkeys: "/auth/passkeys",
+    passkey: (id: string) => `/auth/passkeys/${encodeURIComponent(id)}`,
   },
 } as const;

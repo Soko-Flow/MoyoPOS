@@ -10,7 +10,8 @@ import {
   MailIcon,
   SmartphoneIcon,
 } from "lucide-react";
-import { AuthError, ENTER, messageFor } from "@/components/auth/shared";
+import { ENTER, isCancelled, messageFor } from "@/components/auth/shared";
+
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -25,9 +26,12 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { Spinner } from "@/components/ui/spinner";
+import { authApi, isApiError } from "@/lib/api";
 import {
   clearPendingVerification,
   getPendingVerification,
+  setPendingVerification,
+  setSignInNotice,
   type MfaMethod,
   type PendingVerification,
 } from "@/lib/auth-flow";
@@ -37,26 +41,6 @@ type Pending = "verify" | "resend" | null;
 
 const RESEND_SECONDS = 60;
 const SLOT = "h-12 w-auto min-w-0 flex-1 text-lg";
-
-async function submitVerifyEmail(_values: {
-  email: string;
-  code: string;
-}): Promise<void> {
-  throw new AuthError("NOT_CONNECTED");
-}
-async function resendVerificationCode(_email: string): Promise<void> {
-  throw new AuthError("NOT_CONNECTED");
-}
-async function submitMfaCode(_values: {
-  mfaToken: string;
-  method: MfaMethod;
-  code: string;
-}): Promise<{ recoveryCodesRemaining?: number }> {
-  throw new AuthError("NOT_CONNECTED");
-}
-async function sendMfaEmailCode(_mfaToken: string): Promise<void> {
-  throw new AuthError("NOT_CONNECTED");
-}
 
 const CODE_LENGTH: Record<Method, number> = {
   EMAIL_VERIFICATION: 6,
@@ -95,7 +79,7 @@ function initialCooldown(flow: PendingVerification | null): number {
 
 export function VerifyCodeForm() {
   const router = useRouter();
-  const [flow] = useState(getPendingVerification);
+  const [flow, setFlow] = useState(getPendingVerification);
   const [method, setMethod] = useState<Method>(() => initialMethod(flow));
   const [cooldown, setCooldown] = useState(() => initialCooldown(flow));
   const [emailSent, setEmailSent] = useState(
@@ -134,14 +118,13 @@ export function VerifyCodeForm() {
     setErrors({});
     setPending("resend");
     try {
-      if (flow.kind === "email") await resendVerificationCode(flow.email);
-      else await sendMfaEmailCode(flow.mfaToken);
+      if (flow.kind === "email") await authApi.resendCode(flow.email);
+      else await authApi.sendMfaEmailCode();
       setEmailSent(true);
       setCooldown(RESEND_SECONDS);
     } catch (error) {
-      if (error instanceof AuthError && error.code === "MFA_TOKEN_INVALID")
-        setExpired(true);
-      else setErrors({ form: messageFor(error) });
+      if (isApiError(error, "MFA_TOKEN_INVALID")) setExpired(true);
+      else if (!isCancelled(error)) setErrors({ form: messageFor(error) });
     } finally {
       setPending(null);
     }
@@ -169,19 +152,38 @@ export function VerifyCodeForm() {
     setErrors({});
     setPending("verify");
     try {
-      if (flow.kind === "email") {
-        await submitVerifyEmail({ email: flow.email, code });
-      } else {
-        await submitMfaCode({
-          mfaToken: flow.mfaToken,
-          method: method as MfaMethod,
-          code: isBackupCode ? `${code.slice(0, 5)}-${code.slice(5)}` : code,
+      const result =
+        flow.kind === "email"
+          ? await authApi.verifyEmail(flow.email, code)
+          : await authApi.verifyMfa(
+              method as MfaMethod,
+              isBackupCode ? `${code.slice(0, 5)}-${code.slice(5)}` : code,
+            );
+
+      if (result.status === "mfaRequired") {
+        const next: PendingVerification = {
+          kind: "mfa",
+          methods: result.methods,
+          emailCodeSent: result.emailCodeSent,
+          expiresAt: result.expiresAt,
+        };
+        setPendingVerification(next);
+        setFlow(next);
+        setMethod(initialMethod(next));
+        setCooldown(initialCooldown(next));
+        setEmailSent(result.emailCodeSent);
+        setCode("");
+        return;
+      }
+
+      clearPendingVerification();
+      if (result.recoveryCodesRemaining !== undefined) {
+        setSignInNotice({
+          recoveryCodesRemaining: result.recoveryCodesRemaining,
         });
       }
-      clearPendingVerification();
-      router.replace("/app/");
     } catch (error) {
-      if (error instanceof AuthError && error.code === "MFA_TOKEN_INVALID") {
+      if (isApiError(error, "MFA_TOKEN_INVALID")) {
         setExpired(true);
         return;
       }

@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { AxiosRequestConfig } from "axios";
 import { API_URL } from "../config";
 
 export type ApiErrorBody = {
@@ -60,7 +61,11 @@ export function toErrorBody(error: unknown): ApiErrorBody {
   return { status: 0, code: "UNKNOWN", message: "Something went wrong." };
 }
 
-export async function post<T>(url: string, body?: unknown): Promise<T> {
-  const response = await http.post<{ data: T }>(url, body);
+export async function post<T>(
+  url: string,
+  body?: unknown,
+  config?: AxiosRequestConfig,
+): Promise<T> {
+  const response = await http.post<{ data: T }>(url, body, config);
   return response.data?.data as T;
 }

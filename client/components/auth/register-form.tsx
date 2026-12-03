@@ -5,14 +5,18 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, CheckIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import {
-  AuthError,
+  BrowserWaitHint,
   EMAIL,
   ENTER,
+  errorsFor,
   GoogleIcon,
+  isCancelled,
   messageFor,
   PASSWORD_MAX,
   PASSWORD_MIN,
 } from "@/components/auth/shared";
+import { authApi } from "@/lib/api";
+import { setPendingVerification } from "@/lib/auth-flow";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -30,7 +34,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
-import { setPendingVerification } from "@/lib/auth-flow";
+import type { SignInResult } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type Step = "choose" | "email" | "details";
@@ -42,17 +46,6 @@ type Errors = {
 };
 
 const NAME_MAX = 100;
-
-async function submitRegister(_values: {
-  name: string;
-  email: string;
-  password: string;
-}): Promise<void> {
-  throw new AuthError("NOT_CONNECTED");
-}
-async function startGoogleSignIn(): Promise<void> {
-  throw new AuthError("NOT_CONNECTED");
-}
 
 export function RegisterForm() {
   const router = useRouter();
@@ -74,9 +67,21 @@ export function RegisterForm() {
     setErrors({});
     setPending("google");
     try {
-      await startGoogleSignIn();
+      const result = await authApi.signInWithGoogle();
+      if (result.status === "mfaRequired") {
+        // Google was linked to an existing account that has 2FA on.
+        const { methods, emailCodeSent, expiresAt } = result;
+        setPendingVerification({
+          kind: "mfa",
+          methods,
+          emailCodeSent,
+          expiresAt,
+        });
+        router.push("/app/verify/");
+      }
+      // "signedIn": the GuestOnly guard moves to /app/.
     } catch (error) {
-      setErrors({ form: messageFor(error) });
+      if (!isCancelled(error)) setErrors({ form: messageFor(error) });
     } finally {
       setPending(null);
     }
@@ -110,12 +115,14 @@ export function RegisterForm() {
 
     setPending("submit");
     try {
-      await submitRegister({ name: trimmedName, email, password });
+      await authApi.register({ name: trimmedName, email, password });
       setPassword("");
       setPendingVerification({ kind: "email", email, codeSentAt: Date.now() });
       router.push("/app/verify/");
     } catch (error) {
-      setErrors({ form: messageFor(error) });
+      if (!isCancelled(error)) {
+        setErrors(errorsFor(error, ["name", "email", "password"] as const));
+      }
     } finally {
       setPending(null);
     }
@@ -148,6 +155,7 @@ export function RegisterForm() {
           Continue with email
         </Button>
 
+        {pending === "google" ? <BrowserWaitHint /> : null}
         {errors.form ? <FieldError>{errors.form}</FieldError> : null}
       </div>
     );
