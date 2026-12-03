@@ -18,6 +18,10 @@ const {
   needsRehash,
 } = require("../utils/password");
 const { resendVerificationCode } = require("./auth.service");
+const {
+  recordEvent,
+  failuresSinceLastSuccess,
+} = require("../../security/security.service");
 const config = require("../auth.config");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,7 +56,14 @@ const formatTime = (date) =>
 const formatLocation = ({ city, country }) =>
   [city, country].filter(Boolean).join(", ") || null;
 
-async function startSession(user, device, { ip, userAgent }) {
+async function startSession(
+  user,
+  device,
+  context,
+  authMethod = "PASSWORD",
+  { mfaVerified = false } = {},
+) {
+  const { ip, userAgent } = context;
   const prisma = getPrisma();
   const now = new Date();
   const location = lookupIp(ip);
@@ -61,8 +72,8 @@ async function startSession(user, device, { ip, userAgent }) {
   );
   const deviceIdHash = hashDeviceId(device.id);
 
-  const { sessionId, refresh, notify, newDevice } = await prisma.$transaction(
-    async (tx) => {
+  const { sessionId, deviceId, refresh, notify, newDevice, unknownDevice } =
+    await prisma.$transaction(async (tx) => {
       const known = await tx.userDevice.findUnique({
         where: { userId_deviceIdHash: { userId: user.id, deviceIdHash } },
         select: { id: true },
@@ -94,7 +105,7 @@ async function startSession(user, device, { ip, userAgent }) {
         data: {
           userId: user.id,
           deviceId,
-          authMethod: "PASSWORD",
+          authMethod,
           deviceName: device.name,
           ipAddress: ip ?? null,
           userAgent: userAgent ?? null,
@@ -102,6 +113,8 @@ async function startSession(user, device, { ip, userAgent }) {
           city: location.city,
           lastSeenAt: now,
           expiresAt: sessionExpiresAt,
+          mfaVerifiedAt: mfaVerified ? now : null,
+          authenticatedAt: now,
         },
         select: { id: true },
       });
@@ -124,12 +137,37 @@ async function startSession(user, device, { ip, userAgent }) {
 
       return {
         sessionId: session.id,
+        deviceId,
         refresh: issued,
         newDevice: !known,
+        unknownDevice: hadOtherDevices,
         notify: NOTIFY_EVERY_SIGN_IN || hadOtherDevices,
       };
-    },
-  );
+    });
+
+  const eventBase = {
+    userId: user.id,
+    sessionId,
+    device: { id: deviceId, name: device.name },
+    context,
+  };
+  const failures = await failuresSinceLastSuccess(user.id);
+  await recordEvent("authn_login_success", {
+    ...eventBase,
+    metadata: { method: authMethod, mfa: mfaVerified },
+  });
+  if (failures > 0) {
+    await recordEvent("authn_login_successafterfail", {
+      ...eventBase,
+      metadata: { method: authMethod, failures },
+    });
+  }
+  if (unknownDevice) {
+    await recordEvent("session_new_device", {
+      ...eventBase,
+      metadata: { deviceName: device.name, platform: device.platform },
+    });
+  }
 
   if (notify) {
     await queueNewDeviceEmail(
@@ -213,8 +251,15 @@ async function queueNewDeviceEmail(variables, to, userId) {
   }
 }
 
-async function login({ email, password, device }, context) {
+async function checkCredentials({ email, password }, context = {}) {
   const prisma = getPrisma();
+  const loginEvent = (event, reason, userId) =>
+    recordEvent(event, {
+      userId,
+      subject: userId ? undefined : email,
+      context,
+      metadata: { method: "PASSWORD", reason },
+    });
 
   const user = await prisma.user.findUnique({
     where: { email },
@@ -228,10 +273,12 @@ async function login({ email, password, device }, context) {
   });
 
   if (!(await checkPassword(password, user?.passwordHash))) {
+    await loginEvent("authn_login_fail", "INVALID_CREDENTIALS", user?.id);
     throw invalidCredentials();
   }
 
   if (user.status === "PENDING_EMAIL") {
+    await loginEvent("authn_login_blocked", "EMAIL_NOT_VERIFIED", user.id);
     await resendVerificationCode({ email });
     throw new AppError("Verify your email to continue. We sent you a code.", {
       statusCode: 403,
@@ -239,6 +286,7 @@ async function login({ email, password, device }, context) {
     });
   }
   if (user.status !== "ACTIVE") {
+    await loginEvent("authn_login_blocked", "ACCOUNT_SUSPENDED", user.id);
     throw new AppError("This account is suspended", {
       statusCode: 403,
       code: "ACCOUNT_SUSPENDED",
@@ -252,10 +300,16 @@ async function login({ email, password, device }, context) {
     });
   }
 
-  return startSession(user, device, context);
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    status: user.status,
+  };
 }
 
-async function refresh({ refreshToken }, { ip }) {
+async function refresh({ refreshToken }, context) {
+  const { ip } = context;
   const prisma = getPrisma();
   const now = new Date();
   const tokenHash = hashRefreshToken(refreshToken);
@@ -284,7 +338,11 @@ async function refresh({ refreshToken }, { ip }) {
 
     if (stored.consumedAt) {
       await revokeSessions(tx, { id: stored.sessionId }, "REFRESH_TOKEN_REUSE");
-      return { error: "reuse", sessionId: stored.sessionId };
+      return {
+        error: "reuse",
+        sessionId: stored.sessionId,
+        userId: stored.session.userId,
+      };
     }
 
     const { session } = stored;
@@ -331,19 +389,37 @@ async function refresh({ refreshToken }, { ip }) {
       { sessionId: result.sessionId },
       "Refresh token reuse, session revoked",
     );
+    await recordEvent("authn_token_reuse", {
+      userId: result.userId,
+      sessionId: result.sessionId,
+      context,
+    });
   }
   if (result.error) throw invalidRefreshToken();
 
   return { tokens: tokenResponse(result) };
 }
 
-async function logout({ refreshToken }) {
+async function logout({ refreshToken }, context = {}) {
   const prisma = getPrisma();
   const stored = await prisma.refreshToken.findUnique({
     where: { tokenHash: hashRefreshToken(refreshToken) },
-    select: { sessionId: true },
+    select: { sessionId: true, session: { select: { userId: true } } },
   });
-  if (stored) await revokeSessions(prisma, { id: stored.sessionId }, "LOGOUT");
+  if (!stored) return;
+
+  const revoked = await revokeSessions(
+    prisma,
+    { id: stored.sessionId },
+    "LOGOUT",
+  );
+  if (revoked) {
+    await recordEvent("session_logout", {
+      userId: stored.session.userId,
+      sessionId: stored.sessionId,
+      context,
+    });
+  }
 }
 
 async function getMe(userId) {
@@ -385,26 +461,39 @@ async function listSessions(userId, currentSessionId) {
   }));
 }
 
-async function revokeSession(userId, sessionId) {
+async function revokeSession(userId, sessionId, context = {}) {
   const count = await revokeSessions(
     getPrisma(),
     { id: sessionId, userId },
     "USER_REVOKED",
   );
   if (count === 0) throw new NotFoundError("Session not found");
+  await recordEvent("session_revoked", {
+    userId,
+    context,
+    target: { type: "session", id: sessionId },
+    metadata: { reason: "USER_REVOKED", count },
+  });
 }
 
-async function revokeOtherSessions(userId, currentSessionId) {
+async function revokeOtherSessions(userId, currentSessionId, context = {}) {
   const revoked = await revokeSessions(
     getPrisma(),
     { userId, id: { not: currentSessionId } },
     "USER_REVOKED_OTHERS",
   );
+  if (revoked) {
+    await recordEvent("session_revoked", {
+      userId,
+      context,
+      metadata: { reason: "USER_REVOKED_OTHERS", count: revoked },
+    });
+  }
   return { revoked };
 }
 
 module.exports = {
-  login,
+  checkCredentials,
   startSession,
   refresh,
   logout,

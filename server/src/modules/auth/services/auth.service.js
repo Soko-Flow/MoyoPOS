@@ -7,11 +7,14 @@ const { enqueue } = require("../../../queues");
 const JOB_NAMES = require("../../../queues/jobNames");
 const { createOtpChallenge, verifyOtp } = require("../utils/otp");
 const { hashPassword } = require("../utils/password");
+const { recordEvent } = require("../../security/security.service");
 const config = require("../auth.config");
 
 const EMAIL_PURPOSE = {
   EMAIL_VERIFICATION: "REGISTER",
   PASSWORD_RESET: "RESET_PASSWORD",
+  LOGIN_MFA: "EMAIL_MFA",
+  REAUTHENTICATION: "REAUTH",
 };
 
 const REGISTER_RESPONSE = {
@@ -120,14 +123,14 @@ async function consumeChallenge(tx, challengeId, now) {
   if (consumed.count === 0) throw invalidCode();
 }
 
-async function createAccount({ name, email, password }) {
+async function createAccount({ name, email, password }, context = {}) {
   const prisma = getPrisma();
 
   const passwordHash = await hashPassword(password);
 
-  let issued;
+  let result;
   try {
-    issued = await prisma.$transaction(async (tx) => {
+    result = await prisma.$transaction(async (tx) => {
       const existing = await tx.user.findUnique({
         where: { email },
         select: { id: true, status: true },
@@ -146,16 +149,24 @@ async function createAccount({ name, email, password }) {
           });
 
       const challenge = await issueChallenge(tx, user.id, "EMAIL_VERIFICATION");
-      return challenge && { userId: user.id, code: challenge.code };
+      return { userId: user.id, created: !existing, code: challenge?.code };
     });
   } catch (err) {
     if (isUniqueViolation(err, "email")) return REGISTER_RESPONSE;
     throw err;
   }
 
-  if (issued) {
+  if (result?.created) {
+    await recordEvent("user_created", {
+      userId: result.userId,
+      context,
+      metadata: { method: "PASSWORD" },
+    });
+  }
+  if (result?.code) {
     await queueCodeEmail({
-      ...issued,
+      userId: result.userId,
+      code: result.code,
       email,
       name,
       purpose: "EMAIL_VERIFICATION",
@@ -186,7 +197,7 @@ async function resendVerificationCode({ email }) {
   return RESEND_RESPONSE;
 }
 
-async function verifyEmail({ email, code }) {
+async function verifyEmail({ email, code }, context = {}) {
   const prisma = getPrisma();
   const now = new Date();
 
@@ -213,6 +224,7 @@ async function verifyEmail({ email, code }) {
     if (activated.count === 0) throw invalidCode();
   });
 
+  await recordEvent("user_email_verified", { userId: user.id, context });
   return { id: user.id, name: user.name, email: user.email };
 }
 

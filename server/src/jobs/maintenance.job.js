@@ -1,5 +1,7 @@
+const Sentry = require("@sentry/node");
 const { getPrisma } = require("../lib/database");
 const config = require("../modules/auth/auth.config");
+const { verifyChain } = require("../modules/security/security.service");
 const logger = require("../lib/logger").child({ module: "jobs.maintenance" });
 const JOB_NAMES = require("../queues/jobNames");
 
@@ -38,6 +40,26 @@ async function cleanupExpiredTokens(job) {
   const revokedSessions = await prisma.authSession.deleteMany({
     where: { revokedAt: { lt: new Date(now.getTime() - 30 * DAY_MS) } },
   });
+  const webauthnChallenges = await prisma.webAuthnChallenge.deleteMany({
+    where: { expiresAt: { lt: now } },
+  });
+  const mfaLogins = await prisma.mfaLogin.deleteMany({
+    where: { expiresAt: { lt: dayAgo } },
+  });
+  const actionApprovals = await prisma.actionApproval.deleteMany({
+    where: { expiresAt: { lt: dayAgo } },
+  });
+  await job.updateProgress(75);
+
+  const securityEvents = await prisma.securityEvent.deleteMany({
+    where: {
+      occurredAt: {
+        lt: new Date(
+          now.getTime() - config.securityEventRetentionDays * DAY_MS,
+        ),
+      },
+    },
+  });
   await job.updateProgress(100);
 
   const removed = {
@@ -46,9 +68,37 @@ async function cleanupExpiredTokens(job) {
     refreshTokens: refreshTokens.count,
     sessions: sessions.count,
     revokedSessions: revokedSessions.count,
+    webauthnChallenges: webauthnChallenges.count,
+    mfaLogins: mfaLogins.count,
+    actionApprovals: actionApprovals.count,
+    securityEvents: securityEvents.count,
   };
   logger.info({ jobId: job.id, ...removed }, "Expired auth data cleaned");
-  return { removed };
+
+  const securityLog = await checkSecurityLog(job);
+  return { removed, securityLog };
+}
+
+// Logs the chain head every day. Those log lines live outside the database,
+// so a rewritten chain won't match the heads recorded before.
+async function checkSecurityLog(job) {
+  const result = await verifyChain();
+  if (result.valid) {
+    logger.info(
+      { jobId: job.id, security: true, chain: result },
+      "Security log chain verified",
+    );
+  } else {
+    logger.error(
+      { jobId: job.id, security: true, chain: result },
+      "Security log chain is broken",
+    );
+    Sentry.captureMessage("Security log chain is broken", {
+      level: "fatal",
+      extra: result,
+    });
+  }
+  return result;
 }
 
 module.exports = {

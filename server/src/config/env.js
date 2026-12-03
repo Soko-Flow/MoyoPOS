@@ -94,6 +94,36 @@ const schema = z.object({
   AUTH_MAX_SESSIONS: z.coerce.number().int().positive().default(10),
   GEOIP_DB_PATH: optionalString,
   APP_TIMEZONE: z.string().min(1).default("Africa/Kigali"),
+  GOOGLE_CLIENT_ID: optionalString,
+  GOOGLE_CLIENT_SECRET: optionalString,
+  PASSKEY_RP_ID: optionalString,
+  PASSKEY_RP_NAME: z.string().trim().min(1).default("SokoFlow"),
+  PASSKEY_ORIGINS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim().replace(/\/+$/, ""))
+        .filter(Boolean),
+    ),
+  PASSKEY_CHALLENGE_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(300),
+  AUTH_MAX_PASSKEYS: z.coerce.number().int().positive().default(10),
+  AUTH_MFA_ENCRYPTION_KEY: optionalString,
+  AUTH_MFA_ISSUER: z.string().trim().min(1).default("SokoFlow"),
+  AUTH_MFA_LOGIN_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  AUTH_REAUTH_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(600),
+  AUTH_APPROVAL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  AUTH_ACTIVITY_DAYS: z.coerce.number().int().positive().default(90),
+  SECURITY_EVENT_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(90, "Keep security events for at least 90 days")
+    .default(365),
 });
 
 const result = schema.safeParse(process.env);

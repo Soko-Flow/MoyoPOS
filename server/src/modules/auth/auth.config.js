@@ -25,4 +25,22 @@ module.exports = {
   pendingUserTtlDays: env.AUTH_PENDING_USER_TTL_DAYS,
   sessionMaxDays: env.AUTH_SESSION_MAX_DAYS,
   maxSessions: env.AUTH_MAX_SESSIONS,
+  passkeyChallengeTtlSeconds: env.PASSKEY_CHALLENGE_TTL_SECONDS,
+  maxPasskeys: env.AUTH_MAX_PASSKEYS,
+  mfaEncryptionKey: () => {
+    const key = readKey("AUTH_MFA_ENCRYPTION_KEY", env.AUTH_MFA_ENCRYPTION_KEY);
+    if (key.length !== 32) {
+      throw new Error(
+        "AUTH_MFA_ENCRYPTION_KEY must be base64 for exactly 32 bytes",
+      );
+    }
+    return key;
+  },
+  mfaIssuer: env.AUTH_MFA_ISSUER,
+  mfaLoginTtlSeconds: env.AUTH_MFA_LOGIN_TTL_SECONDS,
+  recoveryCodeCount: 10,
+  reauthMaxAgeSeconds: env.AUTH_REAUTH_MAX_AGE_SECONDS,
+  approvalTtlSeconds: env.AUTH_APPROVAL_TTL_SECONDS,
+  activityDays: env.AUTH_ACTIVITY_DAYS,
+  securityEventRetentionDays: env.SECURITY_EVENT_RETENTION_DAYS,
 };
