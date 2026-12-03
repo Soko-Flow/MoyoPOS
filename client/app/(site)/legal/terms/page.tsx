@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LegalPlaceholder } from "@/components/legal-placeholder";
+import { LegalPlaceholder } from "@/components/global/legal-placeholder";
 import { pageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = pageMetadata({

@@ -1,4 +1,5 @@
-# Generates every web and desktop icon from one square PNG (1024 px or larger).
+# Generates every web and desktop icon from one square PNG (1024 px or larger),
+# plus a white (inverted) set for dark themes.
 # Run from client/:
 #   powershell -ExecutionPolicy Bypass -File scripts\generate-icons.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\generate-icons.ps1 -AllowUpscale
@@ -52,11 +53,26 @@ function New-Canvas([int]$Width, [int]$Height, [System.Drawing.Color]$Background
   return $bmp, $g
 }
 
-function Add-Mark($Graphics, [int]$X, [int]$Y, [int]$Size) {
+# Same image with RGB inverted and alpha kept: black square -> white, white "m." -> black.
+function New-InvertedImage($Image) {
+  $bmp = New-Object System.Drawing.Bitmap($Image.Width, $Image.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $cm = New-Object System.Drawing.Imaging.ColorMatrix  # starts as identity
+  $cm.Matrix00 = -1; $cm.Matrix11 = -1; $cm.Matrix22 = -1
+  $cm.Matrix40 = 1; $cm.Matrix41 = 1; $cm.Matrix42 = 1
+  $attr = New-Object System.Drawing.Imaging.ImageAttributes
+  $attr.SetColorMatrix($cm)
+  $rect = New-Object System.Drawing.Rectangle(0, 0, $Image.Width, $Image.Height)
+  $g.DrawImage($Image, $rect, 0, 0, $Image.Width, $Image.Height, [System.Drawing.GraphicsUnit]::Pixel, $attr)
+  $attr.Dispose(); $g.Dispose()
+  return $bmp
+}
+
+function Add-Mark($Graphics, [int]$X, [int]$Y, [int]$Size, $Image = $src) {
   $attr = New-Object System.Drawing.Imaging.ImageAttributes
   $attr.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)  # no halo at the edges
   $rect = New-Object System.Drawing.Rectangle($X, $Y, $Size, $Size)
-  $Graphics.DrawImage($src, $rect, 0, 0, $src.Width, $src.Height, [System.Drawing.GraphicsUnit]::Pixel, $attr)
+  $Graphics.DrawImage($Image, $rect, 0, 0, $Image.Width, $Image.Height, [System.Drawing.GraphicsUnit]::Pixel, $attr)
   $attr.Dispose()
 }
 
@@ -68,11 +84,11 @@ function Get-PngBytes($Bitmap) {
   return , $bytes
 }
 
-function New-IconBytes([int]$Size, [double]$Scale = 1.0, [System.Drawing.Color]$Background = [System.Drawing.Color]::Transparent) {
+function New-IconBytes([int]$Size, [double]$Scale = 1.0, [System.Drawing.Color]$Background = [System.Drawing.Color]::Transparent, $Image = $src) {
   $bmp, $g = New-Canvas $Size $Size $Background
   $inner = [int][Math]::Round($Size * $Scale)
   $offset = [int][Math]::Floor(($Size - $inner) / 2)
-  Add-Mark $g $offset $offset $inner
+  Add-Mark $g $offset $offset $inner $Image
   $g.Dispose()
   $bytes = Get-PngBytes $bmp
   $bmp.Dispose()
@@ -85,9 +101,9 @@ function Save-Png([string]$Relative, [byte[]]$Bytes) {
 }
 
 # ICO with PNG-compressed entries (supported by Windows and every current browser).
-function Save-Ico([string]$Relative, [int[]]$Sizes) {
+function Save-Ico([string]$Relative, [int[]]$Sizes, $Image = $src) {
   $images = New-Object 'System.Collections.Generic.List[byte[]]'
-  foreach ($s in $Sizes) { $images.Add((New-IconBytes $s)) }
+  foreach ($s in $Sizes) { $images.Add((New-IconBytes $s 1.0 ([System.Drawing.Color]::Transparent) $Image)) }
   $fs = [System.IO.File]::Create((Get-OutPath $Relative))
   $w = New-Object System.IO.BinaryWriter($fs)
   try {
@@ -125,6 +141,10 @@ function Save-SocialImage([string]$Relative) {
   [System.IO.File]::WriteAllText($altPath, $AltText)  # UTF-8 without BOM
 }
 
+$white = New-InvertedImage $src
+$transparent = [System.Drawing.Color]::Transparent
+$windowSizes = @(16, 24, 32, 48, 64, 128, 256)
+
 try {
   Write-Host "Web (Next.js metadata files):"
   Save-Ico "app\favicon.ico" @(16, 32, 48)
@@ -138,10 +158,19 @@ try {
   Save-Png "public\icons\icon-512.png" (New-IconBytes 512)
   Save-Png "public\icons\maskable-512.png" (New-IconBytes 512 0.8 ([System.Drawing.Color]::Black))
 
-  Write-Host "Desktop (Electron / electron-builder):"
-  Save-Ico "build\icon.ico" @(16, 24, 32, 48, 64, 128, 256)
+  Write-Host "In-app logo, white version (dark theme):"
+  Save-Png "public\icons\icon-white-192.png" (New-IconBytes 192 1.0 $transparent $white)
+  Save-Png "public\icons\icon-white-512.png" (New-IconBytes 512 1.0 $transparent $white)
+
+  Write-Host "Window icons (switched at runtime by the Windows theme):"
+  Save-Ico "public\icons\window-black.ico" $windowSizes $src
+  Save-Ico "public\icons\window-white.ico" $windowSizes $white
+
+  Write-Host "Desktop .exe / installer (fixed, electron-builder):"
+  Save-Ico "build\icon.ico" $windowSizes
   Save-Png "build\icon.png" (New-IconBytes 512)
 }
 finally {
+  $white.Dispose()
   $src.Dispose()
 }

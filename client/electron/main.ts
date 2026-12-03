@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   ipcMain,
+  nativeTheme,
   net,
   protocol,
   session,
@@ -21,7 +22,16 @@ const API_URL = process.env.SOKOFLOW_API_URL || "http://localhost:4000";
 const OUT_DIR = path.join(__dirname, "..", "out");
 
 const APP_ID = "com.sokoflows.app";
-const DEV_ICON = path.join(__dirname, "..", "build", "icon.ico");
+const ICON_DIR = isDev
+  ? path.join(__dirname, "..", "public", "icons")
+  : path.join(OUT_DIR, "icons");
+
+function windowIcon(): string {
+  return path.join(
+    ICON_DIR,
+    nativeTheme.shouldUseDarkColors ? "window-white.ico" : "window-black.ico",
+  );
+}
 
 const CSP = [
   "default-src 'self'",
@@ -120,7 +130,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 600,
     title: "SokoFlow",
-    ...(app.isPackaged ? {} : { icon: DEV_ICON }),
+    icon: windowIcon(),
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -184,6 +194,10 @@ void app.whenReady().then(() => {
   ipcMain.handle("app:device", async (event) => {
     assertSender(event);
     return getDevice();
+  });
+
+  nativeTheme.on("updated", () => {
+    win?.setIcon(windowIcon());
   });
 
   createWindow();

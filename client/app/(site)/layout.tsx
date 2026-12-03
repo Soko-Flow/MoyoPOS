@@ -3,6 +3,7 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { JsonLd, siteGraph } from "@/lib/json-ld";
 import { site } from "@/lib/site";
+import { Logo } from "@/components/global/logo";
 
 const nav = [
   { href: "/features/", label: "Features" },
@@ -27,14 +28,7 @@ export default function SiteLayout({
       <header className="border-b">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2 font-semibold">
-            <Image
-              src="/icons/icon-192.png"
-              alt=""
-              width={28}
-              height={28}
-              priority
-            />
-            {site.name}
+            <Logo size={28} priority />
           </Link>
           <nav aria-label="Main" className="flex items-center gap-1">
             {nav.map((item) => (
