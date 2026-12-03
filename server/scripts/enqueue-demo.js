@@ -6,9 +6,10 @@ const JOB_NAMES = require("../src/queues/jobNames");
 
 async function main() {
   const good = await enqueue("email", JOB_NAMES.EMAIL.SEND, {
-    template: "verify-email",
+    template: "auth-code",
+    purpose: "REGISTER",
     to: "demo@example.com",
-    variables: {},
+    variables: { name: "Demo", code: "123456", expiresInMinutes: 5 },
   });
   const bad = await enqueue("email", JOB_NAMES.EMAIL.SEND, {
     template: "nope",

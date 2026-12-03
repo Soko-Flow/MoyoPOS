@@ -1,0 +1,80 @@
+const { Router } = require("express");
+const validate = require("../../../middleware/validate");
+const requireTurnstile = require("../../../middleware/turnstile");
+const {
+  authLimiter,
+  registerLimiter,
+  userLimiter,
+  passwordChangeLimiter,
+} = require("../../../middleware/security");
+const schema = require("../auth.schema");
+const controller = require("../controllers/auth.controller");
+const authenticate = require("../../../middleware/authenticate");
+
+const router = Router();
+
+router.post(
+  "/register",
+  registerLimiter,
+  requireTurnstile,
+  validate(schema.register),
+  controller.register,
+);
+
+router.post(
+  "/resend-code",
+  registerLimiter,
+  requireTurnstile,
+  validate(schema.resendCode),
+  controller.resendCode,
+);
+
+router.post(
+  "/verify-email",
+  authLimiter,
+  validate(schema.verifyEmail),
+  controller.verifyEmail,
+);
+
+router.post("/login", authLimiter, validate(schema.login), controller.login);
+router.post("/refresh", validate(schema.refresh), controller.refresh);
+router.post("/logout", validate(schema.logout), controller.logout);
+
+router.get("/me", authenticate, userLimiter, controller.me);
+router.get("/sessions", authenticate, userLimiter, controller.listSessions);
+router.delete(
+  "/sessions",
+  authenticate,
+  userLimiter,
+  controller.revokeOtherSessions,
+);
+router.delete(
+  "/sessions/:id",
+  authenticate,
+  userLimiter,
+  validate(schema.sessionParams),
+  controller.revokeSession,
+);
+
+router.post(
+  "/forgot-password",
+  registerLimiter,
+  requireTurnstile,
+  validate(schema.forgotPassword),
+  controller.forgotPassword,
+);
+router.post(
+  "/reset-password",
+  authLimiter,
+  validate(schema.resetPassword),
+  controller.resetPassword,
+);
+router.post(
+  "/change-password",
+  authenticate,
+  passwordChangeLimiter,
+  validate(schema.changePassword),
+  controller.changePassword,
+);
+
+module.exports = router;

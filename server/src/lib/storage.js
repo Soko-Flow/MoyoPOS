@@ -122,7 +122,7 @@ async function verifyUpload({ companyId, key }) {
 async function createDownloadUrl({ companyId, key, filename }) {
   assertOwnedKey(key, companyId);
   const safeName = filename?.replace(/[^\w. -]/g, "_").slice(0, 100);
-  return getSignedUrl(
+  return await getSignedUrl(
     getClient(),
     new GetObjectCommand({
       Bucket: env.R2_BUCKET,

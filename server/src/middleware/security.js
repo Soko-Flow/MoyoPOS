@@ -72,6 +72,23 @@ const authLimiter = rateLimit({
   keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${identifierOf(req)}`,
 });
 
+const registerLimiter = rateLimit({
+  ...common,
+  store: createRateLimitStore("register"),
+  windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
+  limit: env.REGISTER_RATE_LIMIT_MAX,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+
+const passwordChangeLimiter = rateLimit({
+  ...common,
+  store: createRateLimitStore("password-change"),
+  windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
+  limit: env.AUTH_RATE_LIMIT_MAX,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `user:${req.user.id}`,
+});
+
 module.exports = {
   securityHeaders,
   corsMiddleware,
@@ -79,4 +96,6 @@ module.exports = {
   globalLimiter,
   userLimiter,
   authLimiter,
+  registerLimiter,
+  passwordChangeLimiter,
 };

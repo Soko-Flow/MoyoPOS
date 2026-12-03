@@ -1,6 +1,7 @@
 const { ZodError } = require("zod");
 const Sentry = require("@sentry/node");
 const env = require("../config/env");
+const { prismaToAppError } = require("../lib/prismaErrors");
 const {
   AppError,
   ValidationError,
@@ -17,6 +18,9 @@ function normalizeError(err) {
       err.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
     );
   }
+
+  const prismaError = prismaToAppError(err);
+  if (prismaError) return prismaError;
 
   if (err.type === "entity.parse.failed")
     return new BadRequestError("Invalid JSON body");

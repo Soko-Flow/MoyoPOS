@@ -38,7 +38,11 @@ const schema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
-  DATABASE_URL: z.string().url("DATABASE_URL must be a valid URL").optional(),
+  REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  DATABASE_URL: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().url("DATABASE_URL must be a valid URL").optional(),
+  ),
   SENTRY_DSN: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.string().url().optional(),
@@ -55,6 +59,41 @@ const schema = z.object({
   R2_SECRET_ACCESS_KEY: optionalString,
   R2_BUCKET: optionalString,
   TURNSTILE_SECRET_KEY: optionalString,
+  AUTH_ACCESS_TOKEN_SECRET: optionalString,
+  AUTH_OTP_PEPPER: optionalString,
+  AUTH_ACCESS_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(600),
+  AUTH_REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  AUTH_OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  AUTH_OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  AUTH_TOKEN_ISSUER: z.string().min(1).default("sokoflow-server"),
+  AUTH_TOKEN_AUDIENCE: z.string().min(1).default("sokoflow-api"),
+  SMTP_HOST: optionalString,
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  SMTP_USER: optionalString,
+  SMTP_PASSWORD: optionalString,
+  SMTP_FROM_EMAIL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().email().optional(),
+  ),
+  SMTP_FROM_NAME: z.string().trim().min(1).default("SokoFlow"),
+  AUTH_OTP_RESEND_COOLDOWN_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60),
+  AUTH_PENDING_USER_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  AUTH_SESSION_MAX_DAYS: z.coerce.number().int().positive().default(90),
+  AUTH_MAX_SESSIONS: z.coerce.number().int().positive().default(10),
+  GEOIP_DB_PATH: optionalString,
+  APP_TIMEZONE: z.string().min(1).default("Africa/Kigali"),
 });
 
 const result = schema.safeParse(process.env);
