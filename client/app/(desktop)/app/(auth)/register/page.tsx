@@ -1,17 +1,45 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { RegisterForm } from "@/components/auth/register-form";
+import { absoluteUrl } from "@/lib/site";
 
-export default function Register() {
+export const metadata: Metadata = { title: "Create account" };
+
+const linkClass = "text-foreground underline-offset-4 hover:underline";
+
+export default function RegisterPage() {
   return (
-    <div className="flex flex-1 items-center justify-center p-8">
-      Create Account
-      <p className="text-sm text-muted-foreground">
-        Already have an account?{" "}
-        <Link
-          href="/app/login/"
-          className="text-foreground underline-offset-4 hover:underline"
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Create your account
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Set up SokoFlow for your business in a few minutes.
+        </p>
+      </div>
+
+      <RegisterForm />
+
+      <p className="text-center text-xs text-balance text-muted-foreground">
+        By creating an account, you agree to SokoFlow&apos;s{" "}
+        <a
+          href={absoluteUrl("/legal/terms/")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}
         >
-          Sign in
-        </Link>
+          Terms of Service
+        </a>{" "}
+        and{" "}
+        <a
+          href={absoluteUrl("/legal/privacy/")}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}
+        >
+          Privacy Policy
+        </a>
+        .
       </p>
     </div>
   );
