@@ -1,3 +1,4 @@
+import { AuthProvider } from "@/providers/auth-provider";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -10,5 +11,9 @@ export default function DesktopLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <main className="flex flex-1 flex-col">{children}</main>;
+  return (
+    <main className="flex flex-1 flex-col">
+      <AuthProvider>{children}</AuthProvider>
+    </main>
+  );
 }
