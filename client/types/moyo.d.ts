@@ -1,9 +1,12 @@
 import type {
   AccessToken,
   AuthState,
+  DeviceNotificationSettings,
   IpcResult,
   LinkedAccount,
   MfaMethod,
+  NotificationOpenTarget,
+  NotificationStreamEvent,
   Passkey,
   ReauthResult,
   SignInResult,
@@ -14,7 +17,7 @@ export {};
 
 declare global {
   interface Window {
-    marketflow?: {
+    moyo?: {
       app: {
         getDevice(): Promise<{
           id: string;

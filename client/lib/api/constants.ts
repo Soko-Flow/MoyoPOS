@@ -1,6 +1,15 @@
-export const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"
-).replace(/\/+$/, "");
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function secureApiUrl(raw: string): string {
+  const url = new URL(raw);
+  if (url.protocol !== "https:" && !LOOPBACK.has(url.hostname))
+    throw new Error("NEXT_PUBLIC_API_URL must use https:// unless it is localhost");
+  return raw.replace(/\/+$/, "");
+}
+
+export const API_URL = secureApiUrl(
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000",
+);
 export const API_BASE_URL = `${API_URL}/api/v1`;
 
 export const REQUEST_TIMEOUT_MS = 15_000;

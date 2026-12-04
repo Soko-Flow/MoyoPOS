@@ -24,13 +24,13 @@ describe("redis integration", { skip: !hasRedis }, () => {
 
   it("can write and read a value", async () => {
     const redis = getRedis();
-    await redis.set("marketflow:test:ping", "1", "EX", 10);
-    assert.equal(await redis.get("marketflow:test:ping"), "1");
+    await redis.set("moyo:test:ping", "1", "EX", 10);
+    assert.equal(await redis.get("moyo:test:ping"), "1");
   });
 
   it("stores rate-limit counters in Redis", async () => {
     await request(app).get("/api/v1");
-    const keys = await getRedis().keys("marketflow:rl:global:*");
+    const keys = await getRedis().keys("moyo:rl:global:*");
     assert.ok(keys.length > 0);
   });
 });

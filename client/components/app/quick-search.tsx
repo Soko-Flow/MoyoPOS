@@ -88,7 +88,7 @@ const PAGES: Page[] = [
   },
 ];
 
-const RECENTS_KEY = "marketflow:quick-search:recents";
+const RECENTS_KEY = "moyo:quick-search:recents";
 const RECENTS_MAX = 5;
 
 function readRecents(): Page[] {
@@ -141,7 +141,7 @@ function Entry({
           <span className="text-xs text-muted-foreground">{section}</span>
         </>
       ) : null}
-      <ArrowRightIcon className="ml-auto text-muted-foreground opacity-0 group-data-selected/command-item:opacity-100" />
+      <ArrowRightIcon className="ml-auto text-muted-foreground opacity-0 group-data-[selected=true]/command-item:opacity-100" />
     </>
   );
 }

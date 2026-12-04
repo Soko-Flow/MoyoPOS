@@ -6,13 +6,16 @@ const logger = require("../../../lib/logger").child({
 });
 const { AppError, NotFoundError } = require("../../../errors");
 const { recordEvent } = require("../../security/security.service");
+const {
+  lockUser,
+  ensureAnotherSignInMethod,
+} = require("../utils/signInMethods");
 
 const GOOGLE = "GOOGLE";
 
 const conflict = (code, message) =>
   new AppError(message, { statusCode: 409, code });
 
-/** Social sign-in providers linked to the user, one row per provider. */
 async function listLinkedAccounts(userId) {
   const rows = await getPrisma().oAuthAccount.findMany({
     where: { userId },
@@ -25,7 +28,6 @@ async function listLinkedAccounts(userId) {
   }));
 }
 
-/** Links a Google account to a signed-in user after a PKCE code exchange. */
 async function linkGoogle(
   userId,
   { code, codeVerifier, redirectUri },
@@ -56,32 +58,34 @@ async function linkGoogle(
   if (owner) {
     throw conflict(
       "OAUTH_ACCOUNT_IN_USE",
-      "This Google account is linked to another MarketFlow account",
-    );
-  }
-
-  const existing = await prisma.oAuthAccount.findFirst({
-    where: { userId, provider: GOOGLE },
-    select: { id: true },
-  });
-  if (existing) {
-    throw conflict(
-      "OAUTH_PROVIDER_LINKED",
-      "A Google account is already linked. Unlink it first",
+      "This Google account is linked to another Moyo account",
     );
   }
 
   let row;
   try {
-    row = await prisma.oAuthAccount.create({
-      data: { userId, provider: GOOGLE, providerAccountId: profile.sub },
-      select: { provider: true, createdAt: true },
+    row = await prisma.$transaction(async (tx) => {
+      await lockUser(tx, userId);
+      const existing = await tx.oAuthAccount.findFirst({
+        where: { userId, provider: GOOGLE },
+        select: { id: true },
+      });
+      if (existing) {
+        throw conflict(
+          "OAUTH_PROVIDER_LINKED",
+          "A Google account is already linked. Unlink it first",
+        );
+      }
+      return await tx.oAuthAccount.create({
+        data: { userId, provider: GOOGLE, providerAccountId: profile.sub },
+        select: { provider: true, createdAt: true },
+      });
     });
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
     throw conflict(
       "OAUTH_ACCOUNT_IN_USE",
-      "This Google account is linked to another MarketFlow account",
+      "This Google account is linked to another Moyo account",
     );
   }
 
@@ -94,35 +98,17 @@ async function linkGoogle(
   return { provider: row.provider, connectedAt: row.createdAt };
 }
 
-/**
- * Unlinks a provider. Refuses when it is the user's last way to sign in
- * (no password, no passkey and no other provider).
- */
 async function unlinkAccount(userId, provider, context) {
   const prisma = getPrisma();
 
   await prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
     const linked = await tx.oAuthAccount.findMany({
       where: { userId, provider },
       select: { id: true },
     });
     if (linked.length === 0) throw new NotFoundError("Account not linked");
-
-    const [user, passkeys, others] = await Promise.all([
-      tx.user.findUnique({
-        where: { id: userId },
-        select: { passwordHash: true },
-      }),
-      tx.passkey.count({ where: { userId } }),
-      tx.oAuthAccount.count({ where: { userId, provider: { not: provider } } }),
-    ]);
-    if (!user?.passwordHash && passkeys === 0 && others === 0) {
-      throw new AppError(
-        "Add a password or passkey before unlinking your only sign-in method",
-        { statusCode: 400, code: "LAST_SIGN_IN_METHOD" },
-      );
-    }
-
+    await ensureAnotherSignInMethod(tx, userId, { provider });
     await tx.oAuthAccount.deleteMany({ where: { userId, provider } });
   });
 

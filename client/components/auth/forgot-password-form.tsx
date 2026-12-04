@@ -159,7 +159,7 @@ export function ForgotPasswordForm() {
       <div key="email" className={`flex flex-col gap-6 ${ENTER}`}>
         <Heading
           title="Reset your password"
-          description="Enter the email you use for MarketFlow. We'll send you a code to set a new password."
+          description="Enter the email you use for Moyo. We'll send you a code to set a new password."
         />
         <form noValidate onSubmit={onSubmitEmail}>
           <FieldGroup>

@@ -36,7 +36,7 @@ export function sameSecret(received: string | null, expected: string): boolean {
 export function resultPage(title: string, text: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · MarketFlow</title>
+<title>${title} · Moyo</title>
 <style>
   :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
@@ -58,6 +58,7 @@ function focusApp(): void {
 export async function runBrowserFlow<T>(
   buildUrl: (port: number) => string,
   handle: (request: LoopbackRequest) => LoopbackReply<T>,
+  timeoutMs = FLOW_TIMEOUT_MS,
 ): Promise<T> {
   active?.cancel();
 
@@ -65,6 +66,8 @@ export async function runBrowserFlow<T>(
   const done = new Promise<Outcome<T>>((resolve) => {
     settle = resolve;
   });
+  const flow = { cancel: () => settle({ ok: false, error: cancelled() }) };
+  active = flow;
 
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -87,7 +90,7 @@ export async function runBrowserFlow<T>(
           status: 400,
           html: resultPage(
             "Something went wrong",
-            "Go back to MarketFlow and try again.",
+            "Go back to Moyo and try again.",
           ),
         };
       }
@@ -106,21 +109,24 @@ export async function runBrowserFlow<T>(
     });
   });
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", () => resolve());
+    });
+  } catch (error) {
+    if (active === flow) active = null;
+    throw error;
+  }
   const { port } = server.address() as AddressInfo;
 
-  const flow = { cancel: () => settle({ ok: false, error: cancelled() }) };
-  active = flow;
   const timer = setTimeout(
     () =>
       settle({
         ok: false,
         error: flowError("BROWSER_TIMEOUT", "The browser step took too long."),
       }),
-    FLOW_TIMEOUT_MS,
+    Math.min(timeoutMs, FLOW_TIMEOUT_MS),
   );
 
   try {

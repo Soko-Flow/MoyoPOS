@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "Terms of Service",
-  description: "The terms that apply when you use MarketFlow.",
+  description: "The terms that apply when you use Moyo.",
   path: "/legal/terms/",
   index: false,
 });

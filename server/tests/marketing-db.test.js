@@ -9,7 +9,7 @@ process.env.GEOIP_DB_PATH = "";
 process.env.MARKETING_UNSUBSCRIBE_SECRET =
   "test-unsubscribe-secret-0123456789abcdef";
 process.env.SES_SNS_TOPIC_ARN =
-  "arn:aws:sns:eu-west-1:123456789012:marketflow-ses-events";
+  "arn:aws:sns:eu-west-1:123456789012:moyo-ses-events";
 
 const { randomUUID } = require("node:crypto");
 const { describe, it, before, after, mock } = require("node:test");
@@ -31,10 +31,10 @@ const {
 
 const PASSWORD = "Integration-Pass-01";
 const TOPIC = process.env.SES_SNS_TOPIC_ARN;
-const optIn = `mkt-in-${randomUUID()}@test.marketflows.com`;
-const optOut = `mkt-out-${randomUUID()}@test.marketflows.com`;
-const member = `mkt-member-${randomUUID()}@test.marketflows.com`;
-const bounced = `mkt-bounce-${randomUUID()}@test.marketflows.com`;
+const optIn = `mkt-in-${randomUUID()}@test.moyopos.com`;
+const optOut = `mkt-out-${randomUUID()}@test.moyopos.com`;
+const member = `mkt-member-${randomUUID()}@test.moyopos.com`;
+const bounced = `mkt-bounce-${randomUUID()}@test.moyopos.com`;
 const emails = [optIn, optOut, member, bounced];
 let memberId;
 let token;

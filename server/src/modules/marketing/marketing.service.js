@@ -3,7 +3,7 @@ const { hashEmail, readUnsubscribeToken } = require("./marketing.tokens");
 
 const WORDING = Object.freeze({
   SIGNUP:
-    "Send me product news and offers from MarketFlow by email. I can unsubscribe at any time.",
+    "Send me product news and offers from Moyo by email. I can unsubscribe at any time.",
   SETTINGS: "Product news and offers by email",
 });
 
@@ -37,6 +37,11 @@ async function trackDelivery(event, type) {
   const sesMessageId = event?.mail?.messageId;
   if (!update || typeof sesMessageId !== "string") return 0;
   if (type === "Bounce" && event.bounce?.bounceType !== "Permanent") return 0;
+  if (
+    type === "Complaint" &&
+    event.complaint?.complaintFeedbackType === "not-spam"
+  )
+    return 0;
   const { count } = await getPrisma().marketingDelivery.updateMany({
     where: { sesMessageId, status: { in: update.from } },
     data: { status: update.status },

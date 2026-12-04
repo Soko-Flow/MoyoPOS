@@ -18,7 +18,7 @@ import type { RendererEvent, StreamNotification } from "./types";
 type Options = {
   getWindow: () => BrowserWindow | null;
   showWindow: () => void;
-  toastIcon: string;
+  toastIcon: () => string;
   trayIcon: string;
 };
 
@@ -60,7 +60,7 @@ function showToast(item: ToastItem): boolean {
   const toast = new Notification({
     title: item.title,
     body: item.body,
-    icon: options.toastIcon,
+    icon: options.toastIcon(),
     silent: true,
     timeoutType: item.priority === "HIGH" ? "never" : "default",
   });
@@ -173,7 +173,7 @@ export function showTestToast(): boolean {
   return showToast({
     id: "test",
     title: "Notifications are on",
-    body: "This is how MarketFlow alerts look on this computer.",
+    body: "This is how Moyo alerts look on this computer.",
     link: null,
     priority: "NORMAL",
   });

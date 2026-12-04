@@ -6,7 +6,7 @@ function createRateLimitStore(name) {
   if (!redis) return undefined;
 
   return new RedisStore({
-    prefix: `marketflow:rl:${name}:`,
+    prefix: `moyo:rl:${name}:`,
     sendCommand: (command, ...args) => redis.call(command, ...args),
   });
 }

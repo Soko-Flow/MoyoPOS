@@ -1,21 +1,22 @@
 {
   "name": "client",
   "version": "0.1.0",
-  "productName": "MarketFlow",
+  "productName": "Moyo",
   "description": "Point of sale for restaurants, shops, hotels and more.",
-  "author": "MarketFlow",
+  "author": "Moyo",
   "private": true,
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "npm run electron:compile && electron .",
     "lint": "eslint",
     "electron:compile": "tsc -p electron",
     "electron:dev": "npm run electron:compile && wait-on http://localhost:3000 && electron . --dev",
     "dev:electron": "concurrently -k -n next,electron \"next dev\" \"npm:electron:dev\"",
     "build:electron": "next build && npm run electron:compile",
-    "start:electron": "electron ."
+    "start:electron": "electron .",
+    "dist:win": "npm run build:electron && electron-builder --win nsis"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -26,6 +27,7 @@
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
     "embla-carousel-react": "^8.6.0",
+    "geist": "^1.9.2",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.87.0",
     "next": "16.5.0",
@@ -48,10 +50,42 @@
     "@types/react-dom": "^19",
     "concurrently": "^10.1.0",
     "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "wait-on": "^9.5.1"
+  },
+  "build": {
+    "appId": "com.moyopos.app",
+    "productName": "Moyo",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "package.json",
+      "dist-electron/**/*",
+      "!dist-electron/**/*.map",
+      "out/**/*",
+      "!node_modules/{next,@next,@img,sharp,shiki,@shikijs,recharts,lucide-react,@base-ui,react,react-dom,typescript,@swc,@tailwindcss,tailwindcss,lightningcss,react-day-picker,embla-carousel,embla-carousel-react,react-resizable-panels,date-fns,cmdk,shadcn,@shadcn,qrcode,input-otp,next-themes}/**/*"
+    ],
+    "asarUnpack": [
+      "out/icons/**/*"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Moyo"
+    }
   }
 }

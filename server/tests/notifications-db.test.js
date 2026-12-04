@@ -22,8 +22,8 @@ const notifications = require("../src/modules/notifications/notification.service
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PASSWORD = "Integration-Pass-01";
-const email = `notify-${randomUUID()}@test.marketflows.com`;
-const otherEmail = `notify-other-${randomUUID()}@test.marketflows.com`;
+const email = `notify-${randomUUID()}@test.moyopos.com`;
+const otherEmail = `notify-other-${randomUUID()}@test.moyopos.com`;
 let userId;
 let otherId;
 let token;
@@ -73,6 +73,8 @@ describe("notifications against a real database", { skip: !hasDb }, () => {
         data: { ...base, name: "Other", email: otherEmail },
       })
     ).id;
+    await login();
+    token = await login();
   });
 
   after(async () => {
@@ -83,9 +85,6 @@ describe("notifications against a real database", { skip: !hasDb }, () => {
   });
 
   it("tells the user about a sign-in from a new device", async () => {
-    await login(); // first device: no alert
-    token = await login();
-
     const res = await api("get", "");
     assert.equal(res.status, 200);
     const alerts = res.body.data.filter(
@@ -99,10 +98,12 @@ describe("notifications against a real database", { skip: !hasDb }, () => {
   });
 
   it("counts, reads and deletes", async () => {
-    await notifications.notify("security.passkey_added", {
-      userId,
-      data: { name: "YubiKey" },
-    });
+    await getPrisma().notification.deleteMany({ where: { userId } });
+    for (const name of ["YubiKey", "Phone"])
+      await notifications.notify("security.passkey_added", {
+        userId,
+        data: { name },
+      });
 
     let res = await api("get", "/unread-count");
     assert.equal(res.body.data.count, 2);
@@ -191,7 +192,7 @@ describe("notifications against a real database", { skip: !hasDb }, () => {
         userId,
         data: { name: "Old key" },
       });
-      await readUntil(reader, state, /event: notification/);
+      await readUntil(reader, state, /event: notification\ndata: [^\n]*\n\n/);
       assert.match(state.buffer, new RegExp(`id: ${row.seq}\\n`));
       assert.match(state.buffer, /"desktop":true/);
       first.abort();
@@ -210,7 +211,11 @@ describe("notifications against a real database", { skip: !hasDb }, () => {
         signal: second.signal,
       });
       const replayState = { buffer: "" };
-      await readUntil(replay.body.getReader(), replayState, /New key/);
+      await readUntil(
+        replay.body.getReader(),
+        replayState,
+        /data: [^\n]*New key[^\n]*\n\n/,
+      );
       assert.doesNotMatch(replayState.buffer, /Old key/);
       second.abort();
     } finally {

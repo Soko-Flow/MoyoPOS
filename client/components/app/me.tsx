@@ -11,10 +11,25 @@ export function MeProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
 
   useEffect(() => {
-    authApi
-      .me()
-      .then(setMe)
-      .catch(() => undefined);
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (attempt: number) => {
+      authApi.me().then(
+        (result) => {
+          if (active) setMe(result);
+        },
+        () => {
+          if (!active) return;
+          const delay = Math.min(30_000, 1000 * 2 ** attempt);
+          timer = setTimeout(() => load(attempt + 1), delay);
+        },
+      );
+    };
+    load(0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   return (

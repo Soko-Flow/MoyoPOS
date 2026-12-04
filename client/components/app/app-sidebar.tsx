@@ -47,7 +47,7 @@ export function AppSidebar() {
         <Link href="/app/" className="flex h-10 items-center gap-2.5 px-1">
           <Logo size={28} />
           <span className="text-sm font-semibold tracking-tight">
-            MarketFlow
+            Moyo
           </span>
         </Link>
 

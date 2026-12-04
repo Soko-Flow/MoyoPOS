@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { BellRingIcon } from "lucide-react";
 import { messageFor } from "@/components/auth/shared";
@@ -37,7 +37,7 @@ const CATEGORY_TEXT: Record<
   ACCOUNT: { label: "Account", description: "Changes to your account." },
   SYSTEM: {
     label: "Announcements",
-    description: "News about MarketFlow and planned maintenance.",
+    description: "News about Moyo and planned maintenance.",
   },
   BUSINESS: { label: "Business", description: "Orders, stock and payments." },
 };
@@ -57,6 +57,20 @@ export default function NotificationSettingsPage() {
   const [deviceUnavailable, setDeviceUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [marketing, setMarketing] = useState<MarketingConsent | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const prefWrites = useRef(0);
+
+  const muteUntil = device?.muteUntil ?? null;
+  const paused = muteUntil !== null && muteUntil > now;
+
+  useEffect(() => {
+    if (muteUntil === null) return;
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, muteUntil - Date.now()) + 50,
+    );
+    return () => clearTimeout(timer);
+  }, [muteUntil]);
 
   useEffect(() => {
     notificationsApi
@@ -91,17 +105,19 @@ export default function NotificationSettingsPage() {
               },
         ) ?? null,
     );
+    const write = ++prefWrites.current;
     try {
-      setPrefs(
-        await notificationsApi.setPreferences([{ category, channel, enabled }]),
-      );
-      setError(null);
+      const saved = await notificationsApi.setPreferences([
+        { category, channel, enabled },
+      ]);
+      if (write === prefWrites.current) {
+        setPrefs(saved);
+        setError(null);
+      }
     } catch (err) {
       setError(messageFor(err));
-      notificationsApi
-        .preferences()
-        .then(setPrefs)
-        .catch(() => undefined);
+      const reloaded = await notificationsApi.preferences().catch(() => null);
+      if (reloaded && write === prefWrites.current) setPrefs(reloaded);
     }
   }
 
@@ -121,10 +137,13 @@ export default function NotificationSettingsPage() {
 
   async function updateDevice(patch: Partial<DeviceNotificationSettings>) {
     setDevice((current) => (current ? { ...current, ...patch } : current));
+    if (patch.muteUntil !== undefined) setNow(Date.now());
     try {
       setDevice(await notificationsApi.setDeviceSettings(patch));
       setError(null);
     } catch (err) {
+      const saved = await notificationsApi.deviceSettings().catch(() => null);
+      if (saved) setDevice(saved);
       setError(messageFor(err));
     }
   }
@@ -141,7 +160,7 @@ export default function NotificationSettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Notifications</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Choose what MarketFlow tells you about, and how this computer alerts
+          Choose what Moyo tells you about, and how this computer alerts
           you.
         </p>
       </div>
@@ -228,7 +247,7 @@ export default function NotificationSettingsPage() {
       <Section title="This computer" description="Only for this device.">
         {deviceUnavailable ? (
           <p className="px-4 py-3.5 text-xs text-muted-foreground">
-            These settings are only available in the MarketFlow desktop app.
+            These settings are only available in the Moyo desktop app.
           </p>
         ) : !device ? (
           <div className="p-4">
@@ -238,7 +257,7 @@ export default function NotificationSettingsPage() {
           <>
             <Row
               label="Desktop alerts"
-              description="Show a Windows notification when MarketFlow isn't in front."
+              description="Show a Windows notification when Moyo isn't in front."
             >
               <Switch
                 checked={device.desktop}
@@ -303,12 +322,12 @@ export default function NotificationSettingsPage() {
             <Row
               label="Pause notifications"
               description={
-                device.muteUntil
-                  ? `Paused until ${format(new Date(device.muteUntil), "p")}. They still appear in the bell.`
+                paused && muteUntil
+                  ? `Paused until ${format(new Date(muteUntil), "p")}. They still appear in the bell.`
                   : "No alerts or sounds for an hour. They still appear in the bell."
               }
             >
-              {device.muteUntil ? (
+              {paused ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -331,7 +350,7 @@ export default function NotificationSettingsPage() {
 
             <Row
               label="Keep running in the background"
-              description="Closing the window keeps MarketFlow in the tray, so alerts still arrive. Quit from the tray icon."
+              description="Closing the window keeps Moyo in the tray, so alerts still arrive. Quit from the tray icon."
             >
               <Switch
                 checked={device.runInBackground}
@@ -343,7 +362,7 @@ export default function NotificationSettingsPage() {
 
             <Row
               label="Start with Windows"
-              description="Open MarketFlow in the tray when you sign in to Windows. Works in the installed app."
+              description="Open Moyo in the tray when you sign in to Windows. Works in the installed app."
             >
               <Switch
                 checked={device.startWithWindows}

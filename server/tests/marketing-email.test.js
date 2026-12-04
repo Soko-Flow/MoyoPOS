@@ -1,9 +1,8 @@
 require("./helpers/setup");
-process.env.MARKETING_POSTAL_ADDRESS =
-  "MarketFlow, 1 Example Street, Goma, DR Congo";
+process.env.MARKETING_POSTAL_ADDRESS = "Moyo, 1 Example Street, Goma, DR Congo";
 process.env.MARKETING_SMTP_HOST = "email-smtp.eu-west-1.amazonaws.com";
-process.env.MARKETING_FROM_EMAIL = "news@news.marketflows.com";
-process.env.MARKETING_SES_CONFIGURATION_SET = "marketflow-marketing";
+process.env.MARKETING_FROM_EMAIL = "news@news.moyopos.com";
+process.env.MARKETING_SES_CONFIGURATION_SET = "moyo-marketing";
 process.env.MARKETING_SMTP_USER = "";
 process.env.MARKETING_SMTP_PASSWORD = "";
 
@@ -29,8 +28,7 @@ mock.method(nodemailer, "createTransport", (options) => {
 const { renderMarketingEmail } = require("../src/emails/marketing");
 const marketingMailer = require("../src/lib/marketingMailer");
 
-const LINK =
-  "https://api.test.marketflows.com/api/v1/email/unsubscribe/abc.def";
+const LINK = "https://api.test.moyopos.com/api/v1/email/unsubscribe/abc.def";
 
 describe("marketing email", () => {
   beforeEach(() => {
@@ -38,7 +36,7 @@ describe("marketing email", () => {
     reply = (message) => ({
       accepted: [message.to],
       rejected: [],
-      messageId: "<local@marketflow>",
+      messageId: "<local@moyo>",
       response: `250 Ok ${SES_ID}`,
     });
   });
@@ -48,7 +46,7 @@ describe("marketing email", () => {
       subject: "News",
       preheader: "Short preview",
       bodyMarkdown:
-        "# Hi\n\n<script>alert(1)</script>\n\n[bad](javascript:alert(1)) and [good](https://marketflows.com)",
+        "# Hi\n\n<script>alert(1)</script>\n\n[bad](javascript:alert(1)) and [good](https://moyopos.com)",
       unsubscribeUrl: LINK,
     });
     assert.doesNotMatch(html, /<script>/);
@@ -56,12 +54,12 @@ describe("marketing email", () => {
     assert.doesNotMatch(html, /href="javascript:/);
     assert.match(
       html,
-      /<a href="https:\/\/marketflows\.com"[^>]*target="_blank"[^>]*>good<\/a>/,
+      /<a href="https:\/\/moyopos\.com"[^>]*target="_blank"[^>]*>good<\/a>/,
     );
     assert.match(html, /Short preview/);
     assert.ok(html.includes(LINK));
     assert.match(html, /1 Example Street/);
-    assert.match(text, /Unsubscribe: https:\/\/api\.test\.marketflows\.com/);
+    assert.match(text, /Unsubscribe: https:\/\/api\.test\.moyopos\.com/);
     assert.match(text, /1 Example Street/);
   });
 
@@ -80,13 +78,10 @@ describe("marketing email", () => {
       message.headers["List-Unsubscribe-Post"],
       "List-Unsubscribe=One-Click",
     );
-    assert.equal(
-      message.headers["X-SES-CONFIGURATION-SET"],
-      "marketflow-marketing",
-    );
+    assert.equal(message.headers["X-SES-CONFIGURATION-SET"], "moyo-marketing");
     assert.deepEqual(message.from, {
-      name: "MarketFlow",
-      address: "news@news.marketflows.com",
+      name: "Moyo",
+      address: "news@news.moyopos.com",
     });
     assert.equal(transportOptions.requireTLS, true);
     assert.equal(transportOptions.secure, false);

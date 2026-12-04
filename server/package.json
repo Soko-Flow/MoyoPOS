@@ -1,7 +1,7 @@
 {
-  "name": "marketflows-server",
+  "name": "moyo-server",
   "version": "1.0.0",
-  "description": "MarketFlow API server: multi-tenant POS backend for sales, payments, stock, orders, hotel billing and offline sync, with role-based access and audit logging.",
+  "description": "Moyo API server: multi-tenant POS backend for sales, payments, stock, orders, hotel billing and offline sync, with role-based access and audit logging.",
   "keywords": [
     "\"pos\"",
     "\"point-of-sale\"",

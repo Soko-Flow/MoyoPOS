@@ -33,8 +33,10 @@ const SNS_HOST = /^sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$/;
 const CERT_PATH = /^\/SimpleNotificationService-[0-9a-f]+\.pem$/;
 const MAX_CERT_BYTES = 16 * 1024;
 const MAX_CACHED = 20;
+const MAX_DOWNLOADS = 4;
 
 const certificates = new Map();
+const downloads = new Map();
 
 function awsUrl(raw, { certificate = false } = {}) {
   try {
@@ -70,28 +72,40 @@ function stringToSign(message) {
   return out;
 }
 
+async function downloadCertificate(url) {
+  const res = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok)
+    throw new Error(`SNS certificate download failed (${res.status})`);
+  const pem = await res.text();
+  if (
+    pem.length > MAX_CERT_BYTES ||
+    !pem.includes("-----BEGIN CERTIFICATE-----")
+  )
+    throw new Error("SNS certificate is not a PEM certificate");
+  if (certificates.size >= MAX_CACHED)
+    certificates.delete(certificates.keys().next().value);
+  certificates.set(url.href, pem);
+  return pem;
+}
+
 const sns = {
   stringToSign,
 
   async fetchCertificate(url) {
     const cached = certificates.get(url.href);
     if (cached) return cached;
-    const res = await fetch(url, {
-      redirect: "error",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok)
-      throw new Error(`SNS certificate download failed (${res.status})`);
-    const pem = await res.text();
-    if (
-      pem.length > MAX_CERT_BYTES ||
-      !pem.includes("-----BEGIN CERTIFICATE-----")
-    )
-      throw new Error("SNS certificate is not a PEM certificate");
-    if (certificates.size >= MAX_CACHED)
-      certificates.delete(certificates.keys().next().value);
-    certificates.set(url.href, pem);
-    return pem;
+    const running = downloads.get(url.href);
+    if (running) return await running;
+    if (downloads.size >= MAX_DOWNLOADS)
+      throw new Error("Too many SNS certificate downloads");
+    const download = downloadCertificate(url).finally(() =>
+      downloads.delete(url.href),
+    );
+    downloads.set(url.href, download);
+    return await download;
   },
 
   async verifyMessage(message) {

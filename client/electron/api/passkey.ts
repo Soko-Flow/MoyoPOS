@@ -30,7 +30,14 @@ export type Passkey = {
   lastUsedAt: string | null;
 };
 
-const BACK_TO_APP = "You can close this tab and go back to MarketFlow.";
+const BACK_TO_APP = "You can close this tab and go back to Moyo.";
+const VERIFY_MARGIN_MS = 10_000;
+const MIN_BROWSER_MS = 15_000;
+
+const browserDeadline = (options: Options["options"]): number | undefined =>
+  typeof options.timeout === "number"
+    ? Math.max(MIN_BROWSER_MS, options.timeout - VERIFY_MARGIN_MS)
+    : undefined;
 
 function parseResult(raw: string | null): PageResult | null {
   if (!raw) return null;
@@ -76,7 +83,7 @@ function ceremony(
           status: 400,
           html: resultPage(
             "This passkey link has expired",
-            "Go back to MarketFlow and try again.",
+            "Go back to Moyo and try again.",
           ),
         };
       }
@@ -87,7 +94,7 @@ function ceremony(
           status: 200,
           html: resultPage(
             "Passkey done",
-            "Go back to MarketFlow to finish. You can close this tab.",
+            "Go back to Moyo to finish. You can close this tab.",
           ),
           outcome: { ok: true, value: result.response },
         };
@@ -115,6 +122,7 @@ function ceremony(
         outcome: { ok: false, error },
       };
     },
+    browserDeadline(options),
   );
 }
 

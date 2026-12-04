@@ -51,7 +51,7 @@ function details(session: AuthSession): string {
   const location = [session.city, session.country].filter(Boolean).join(", ");
   return [
     session.platform ? (PLATFORMS[session.platform] ?? session.platform) : null,
-    session.appVersion ? `MarketFlow ${session.appVersion}` : null,
+    session.appVersion ? `Moyo ${session.appVersion}` : null,
     location || null,
     session.ipAddress,
   ]
@@ -74,11 +74,16 @@ export function SessionsSection({
 }) {
   const [sessions, setSessions] = useState<AuthSession[] | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(() => {
-    authApi
-      .listSessions()
-      .then(setSessions, () => setSessions((prev) => prev ?? []));
+    authApi.listSessions().then(
+      (result) => {
+        setSessions(result);
+        setLoadError(false);
+      },
+      () => setLoadError(true),
+    );
   }, []);
 
   useEffect(load, [load]);
@@ -104,7 +109,7 @@ export function SessionsSection({
           Sessions
           {sessions ? (
             <Badge variant="secondary">{sessions.length}</Badge>
-          ) : (
+          ) : loadError ? null : (
             <Skeleton className="h-5 w-6" />
           )}
         </h2>
@@ -126,11 +131,25 @@ export function SessionsSection({
       </p>
 
       <div className="divide-y border bg-card">
-        {sessions === null ? (
-          <div className="flex flex-col gap-3 px-4 py-3.5">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
+        {loadError ? (
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <p className="text-xs text-destructive">
+              {sessions
+                ? "Couldn't refresh sessions. The list below may be out of date."
+                : "Couldn't load sessions."}
+            </p>
+            <Button variant="outline" size="sm" onClick={load}>
+              Retry
+            </Button>
           </div>
+        ) : null}
+        {sessions === null ? (
+          loadError ? null : (
+            <div className="flex flex-col gap-3 px-4 py-3.5">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          )
         ) : sessions.length === 0 ? (
           <p className="px-4 py-3.5 text-xs text-muted-foreground">
             No active sessions.

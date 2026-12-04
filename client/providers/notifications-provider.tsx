@@ -16,6 +16,20 @@ import { playNotificationSound } from "@/lib/notification-sound";
 
 const LATEST = 10;
 
+const newestFirst = (a: AppNotification, b: AppNotification) => {
+  const diff = BigInt(b.seq) - BigInt(a.seq);
+  return diff > BigInt(0) ? 1 : diff < BigInt(0) ? -1 : 0;
+};
+
+function mergeLatest(
+  current: AppNotification[],
+  loaded: AppNotification[],
+): AppNotification[] {
+  const byId = new Map(loaded.map((n) => [n.id, n]));
+  for (const n of current) byId.set(n.id, n);
+  return [...byId.values()].sort(newestFirst).slice(0, LATEST);
+}
+
 type NotificationsContextValue = {
   latest: AppNotification[];
   unreadCount: number;
@@ -41,16 +55,7 @@ export function NotificationsProvider({
   const [unreadCount, setUnreadCount] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [version, setVersion] = useState(0);
-
-  const reload = useCallback(async () => {
-    const [{ items }, count] = await Promise.all([
-      notificationsApi.list({ limit: LATEST }),
-      notificationsApi.unreadCount(),
-    ]);
-    setLatest(items);
-    setUnreadCount(count);
-    setLoaded(true);
-  }, []);
+  const events = useRef(0);
 
   const syncCount = useCallback(() => {
     notificationsApi
@@ -58,6 +63,30 @@ export function NotificationsProvider({
       .then(setUnreadCount)
       .catch(() => undefined);
   }, []);
+
+  const reload = useCallback(async () => {
+    const seen = events.current;
+    const [{ items }, count] = await Promise.all([
+      notificationsApi.list({ limit: LATEST }),
+      notificationsApi.unreadCount(),
+    ]);
+    if (events.current === seen) {
+      setLatest(items);
+      setUnreadCount(count);
+    } else {
+      setLatest((current) => mergeLatest(current, items));
+      syncCount();
+    }
+    setLoaded(true);
+  }, [syncCount]);
+
+  const recover = useCallback(
+    async (error: unknown): Promise<never> => {
+      await reload().catch(() => undefined);
+      throw error;
+    },
+    [reload],
+  );
 
   const markLocal = useCallback((ids: string[] | "all") => {
     const now = new Date().toISOString();
@@ -73,25 +102,25 @@ export function NotificationsProvider({
   const markRead = useCallback(
     async (id: string) => {
       markLocal([id]);
-      await notificationsApi.markRead(id);
+      await notificationsApi.markRead(id).catch(recover);
       syncCount();
     },
-    [markLocal, syncCount],
+    [markLocal, syncCount, recover],
   );
 
   const markAllRead = useCallback(async () => {
     markLocal("all");
     setUnreadCount(0);
-    await notificationsApi.markAllRead();
-  }, [markLocal]);
+    await notificationsApi.markAllRead().catch(recover);
+  }, [markLocal, recover]);
 
   const remove = useCallback(
     async (id: string) => {
       setLatest((items) => items.filter((n) => n.id !== id));
-      await notificationsApi.remove(id);
+      await notificationsApi.remove(id).catch(recover);
       syncCount();
     },
-    [syncCount],
+    [syncCount, recover],
   );
 
   const open = useCallback(
@@ -109,14 +138,20 @@ export function NotificationsProvider({
 
   useEffect(() => {
     let active = true;
+    const seen = events.current;
     Promise.all([
       notificationsApi.list({ limit: LATEST }),
       notificationsApi.unreadCount(),
     ]).then(
       ([{ items }, count]) => {
         if (!active) return;
-        setLatest(items);
-        setUnreadCount(count);
+        if (events.current === seen) {
+          setLatest(items);
+          setUnreadCount(count);
+        } else {
+          setLatest((current) => mergeLatest(current, items));
+          syncCount();
+        }
         setLoaded(true);
       },
       () => {
@@ -126,13 +161,14 @@ export function NotificationsProvider({
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncCount]);
 
   useEffect(() => {
-    const bridge = window.marketflow?.notifications;
+    const bridge = window.moyo?.notifications;
     if (!bridge) return;
 
     const offEvent = bridge.onEvent((event) => {
+      events.current += 1;
       switch (event.kind) {
         case "notification": {
           const item: AppNotification = event.item;
@@ -170,7 +206,7 @@ export function NotificationsProvider({
   }, [reload, syncCount, markLocal]);
 
   useEffect(() => {
-    void window.marketflow?.notifications?.setUnreadCount(unreadCount);
+    void window.moyo?.notifications?.setUnreadCount(unreadCount);
   }, [unreadCount]);
 
   const value = useMemo(

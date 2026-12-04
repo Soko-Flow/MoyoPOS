@@ -140,7 +140,8 @@ async function sendCampaignEmail(job) {
     });
     return await done(campaign.id, "unknown");
   }
-  if (delivery.status !== "QUEUED") return { outcome: delivery.status };
+  if (delivery.status !== "QUEUED")
+    return await done(campaign.id, delivery.status);
 
   const reason =
     skipReason(campaign, user) ??

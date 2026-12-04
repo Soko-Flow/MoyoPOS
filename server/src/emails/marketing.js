@@ -38,7 +38,7 @@ md.renderer.rules.image = (tokens, idx, options, env, self) => {
 };
 
 const REASON =
-  "You're receiving this because you subscribed to MarketFlow news and offers.";
+  "You're receiving this because you subscribed to Moyo news and offers.";
 
 function renderMarketingEmail({
   subject,

@@ -54,7 +54,13 @@ export default function NotificationsPage() {
       })
       .then(
         (result) => {
-          if (active) setData({ key, ...result });
+          if (!active) return;
+          const lastPage = Math.max(1, result.meta?.totalPages ?? 1);
+          if (result.items.length === 0 && page > lastPage) {
+            setPage(lastPage);
+            return;
+          }
+          setData({ key, ...result });
         },
         (err) => {
           if (active) setError({ key, message: messageFor(err) });
@@ -135,6 +141,21 @@ export default function NotificationsPage() {
 
       {actionError ? (
         <p className="text-xs text-destructive">{actionError}</p>
+      ) : null}
+
+      {failed && data ? (
+        <div className="flex items-center justify-between gap-4 border border-destructive/30 px-4 py-2">
+          <p className="text-xs text-destructive">
+            {failed} The list below may be out of date.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setNonce((n) => n + 1)}
+          >
+            Retry
+          </Button>
+        </div>
       ) : null}
 
       <div className="border bg-card">
@@ -222,7 +243,7 @@ export default function NotificationsPage() {
               variant="outline"
               size="sm"
               disabled={loading || !meta.hasPrev}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() => setPage(Math.max(1, meta.page - 1))}
             >
               <ChevronLeftIcon />
               Previous
@@ -231,7 +252,7 @@ export default function NotificationsPage() {
               variant="outline"
               size="sm"
               disabled={loading || !meta.hasNext}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => setPage(meta.page + 1)}
             >
               Next
               <ChevronRightIcon />

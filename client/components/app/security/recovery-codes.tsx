@@ -27,13 +27,13 @@ export function RecoveryCodes({
 
   function download() {
     const blob = new Blob(
-      [`MarketFlow backup codes\nEach code works once.\n\n${text}\n`],
+      [`Moyo backup codes\nEach code works once.\n\n${text}\n`],
       { type: "text/plain" },
     );
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "marketflow-backup-codes.txt";
+    link.download = "moyo-backup-codes.txt";
     link.click();
     URL.revokeObjectURL(url);
   }

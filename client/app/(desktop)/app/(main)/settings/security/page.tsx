@@ -95,21 +95,46 @@ export default function SecuritySettingsPage() {
   const [reauth, setReauth] = useState<Reauth>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadErrors, setLoadErrors] = useState<
+    Partial<Record<"mfa" | "passkeys" | "linked", string>>
+  >({});
 
-  // Each loader keeps the last known value if a refresh fails.
+  const loaded = useCallback(
+    (key: "mfa" | "passkeys" | "linked", err?: unknown) =>
+      setLoadErrors((current) => ({
+        ...current,
+        [key]: err === undefined ? undefined : messageFor(err),
+      })),
+    [],
+  );
+
   const loadMfa = useCallback(() => {
-    authApi.mfaStatus().then(setMfa, () => undefined);
-  }, []);
+    authApi.mfaStatus().then(
+      (value) => {
+        setMfa(value);
+        loaded("mfa");
+      },
+      (err) => loaded("mfa", err),
+    );
+  }, [loaded]);
   const loadPasskeys = useCallback(() => {
-    authApi
-      .listPasskeys()
-      .then(setPasskeys, () => setPasskeys((prev) => prev ?? []));
-  }, []);
+    authApi.listPasskeys().then(
+      (value) => {
+        setPasskeys(value);
+        loaded("passkeys");
+      },
+      (err) => loaded("passkeys", err),
+    );
+  }, [loaded]);
   const loadLinked = useCallback(() => {
-    authApi
-      .listLinkedAccounts()
-      .then(setLinked, () => setLinked((prev) => prev ?? []));
-  }, []);
+    authApi.listLinkedAccounts().then(
+      (value) => {
+        setLinked(value);
+        loaded("linked");
+      },
+      (err) => loaded("linked", err),
+    );
+  }, [loaded]);
 
   useEffect(() => {
     loadMfa();
@@ -117,7 +142,6 @@ export default function SecuritySettingsPage() {
     loadLinked();
   }, [loadMfa, loadPasskeys, loadLinked]);
 
-  /** Runs a page action; asks to confirm it's you and retries when needed. */
   async function run(key: string, task: () => Promise<void>): Promise<void> {
     setBusy(key);
     setError(null);
@@ -149,7 +173,6 @@ export default function SecuritySettingsPage() {
       loadPasskeys();
     });
 
-  // Google's code is single-use, so confirm it's you before opening the browser.
   const linkGoogle = () =>
     run("link:GOOGLE", async () => {
       const info = await authApi.reauthInfo();
@@ -220,6 +243,9 @@ export default function SecuritySettingsPage() {
           )
         }
       >
+        {loadErrors.mfa ? (
+          <LoadError message={loadErrors.mfa} onRetry={loadMfa} />
+        ) : null}
         <Row
           label={
             <span className="flex items-center gap-2">
@@ -325,8 +351,13 @@ export default function SecuritySettingsPage() {
           </div>
           {busy === "add-passkey" ? <BrowserWaitHint /> : null}
 
+          {loadErrors.passkeys ? (
+            <LoadError message={loadErrors.passkeys} onRetry={loadPasskeys} />
+          ) : null}
           {passkeys === null ? (
-            <Skeleton className="h-16 w-full" />
+            loadErrors.passkeys ? null : (
+              <Skeleton className="h-16 w-full" />
+            )
           ) : passkeys.length > 0 ? (
             <div className="border">
               <Table>
@@ -388,6 +419,9 @@ export default function SecuritySettingsPage() {
         </div>
 
         <div className="flex flex-col gap-3 px-4 py-4">
+          {loadErrors.linked ? (
+            <LoadError message={loadErrors.linked} onRetry={loadLinked} />
+          ) : null}
           <div className="flex items-center gap-2 text-sm font-medium">
             Social login
             {linked ? (
@@ -565,7 +599,22 @@ export default function SecuritySettingsPage() {
   );
 }
 
-/* ── Layout ─────────────────────────────────────────────────────────── */
+function LoadError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-4 py-3">
+      <p className="text-xs text-destructive">{message}</p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
+  );
+}
 
 function Section({
   title,
@@ -610,8 +659,6 @@ function Row({
     </div>
   );
 }
-
-/* ── Badges ─────────────────────────────────────────────────────────── */
 
 function StatusBadge({
   active,

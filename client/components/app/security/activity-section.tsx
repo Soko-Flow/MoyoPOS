@@ -270,7 +270,7 @@ export function ActivitySection() {
               variant="outline"
               size="sm"
               disabled={loading || !meta.hasPrev}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() => setPage(Math.max(1, meta.page - 1))}
             >
               <ChevronLeftIcon />
               Previous
@@ -279,7 +279,7 @@ export function ActivitySection() {
               variant="outline"
               size="sm"
               disabled={loading || !meta.hasNext}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => setPage(meta.page + 1)}
             >
               Next
               <ChevronRightIcon />

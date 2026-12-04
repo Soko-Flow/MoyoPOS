@@ -5,20 +5,20 @@ const { renderMarketingEmail } = require("../src/emails/marketing");
 const { unsubscribeUrl } = require("../src/modules/marketing/marketing.tokens");
 const marketingMailer = require("../src/lib/marketingMailer");
 
-const SAMPLE = `## Hello from MarketFlow
+const SAMPLE = `## Hello from Moyo
 
 This is a **test** of the marketing email setup.
 
-- It should come from news.marketflows.com
+- It should come from news.moyopos.com
 - Your mail app should offer an Unsubscribe button
 
-[Visit MarketFlow](https://marketflows.com)`;
+[Visit Moyo](https://moyopos.com)`;
 
 async function main() {
   const { values } = parseArgs({ options: { email: { type: "string" } } });
   if (!values.email)
     throw new Error(
-      "Usage: npm run marketing:test -- --email admin@marketflows.com",
+      "Usage: npm run marketing:test -- --email admin@moyopos.com",
     );
 
   const user = await getPrisma().user.findUnique({
@@ -35,7 +35,7 @@ async function main() {
 
   const link = unsubscribeUrl(user.id);
   const message = renderMarketingEmail({
-    subject: "MarketFlow marketing test",
+    subject: "Moyo marketing test",
     preheader: "Checking SES, DKIM and one-click unsubscribe",
     bodyMarkdown: SAMPLE,
     unsubscribeUrl: link,

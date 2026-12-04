@@ -26,7 +26,7 @@ export function AppFooter() {
         </Fragment>
       ))}
       <span aria-hidden className="h-3 w-px bg-border" />
-      <span>© {new Date().getFullYear()} MarketFlow</span>
+      <span>© {new Date().getFullYear()} Moyo</span>
     </footer>
   );
 }

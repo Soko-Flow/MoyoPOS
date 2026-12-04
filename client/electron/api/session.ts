@@ -36,7 +36,7 @@ type MfaRequiredResponse = {
 };
 
 export type AuthState = "unknown" | "signedIn" | "signedOut";
-export type AccessToken = { token: string; expiresAt: number };
+export type AccessToken = { token: string; expiresAt: number; session: number };
 
 export type SignInResult =
   | {
@@ -55,15 +55,21 @@ export type SignInResult =
 
 const REFRESH_BEFORE_MS = 60_000;
 const MIN_VALID_MS = 30_000;
+const MIN_REFRESH_DELAY_MS = 5_000;
 const RETRY_DELAYS_MS = [5_000, 15_000, 30_000, 60_000];
 
 let state: AuthState = "unknown";
 let access: AccessToken | null = null;
+let lifetimeMs = 0;
+let generation = 0;
 let refreshing: Promise<AccessToken | null> | null = null;
 let restoring: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let failures = 0;
 let pendingMfa: { token: string; expiresAt: number } | null = null;
+
+const refreshLead = () => Math.min(REFRESH_BEFORE_MS, lifetimeMs / 2);
+const minValid = () => Math.min(MIN_VALID_MS, lifetimeMs / 4);
 const stateListeners = new Set<(state: AuthState) => void>();
 
 function setState(next: AuthState) {
@@ -98,24 +104,46 @@ function schedule(delayMs: number) {
   );
 }
 
-async function adopt(tokens: Tokens) {
+function superseded(): HttpError {
+  return new HttpError({
+    status: 409,
+    code: "SIGN_IN_SUPERSEDED",
+    message: "Another sign-in or sign-out happened. Please try again.",
+  });
+}
+
+async function adopt(tokens: Tokens, session: number): Promise<boolean> {
+  if (session !== generation) return false;
   await saveRefreshToken(tokens.refreshToken);
+  if (session !== generation) return false;
+  lifetimeMs = tokens.accessTokenExpiresIn * 1000;
   access = {
     token: tokens.accessToken,
-    expiresAt: Date.now() + tokens.accessTokenExpiresIn * 1000,
+    expiresAt: Date.now() + lifetimeMs,
+    session,
   };
   failures = 0;
-  schedule(access.expiresAt - Date.now() - REFRESH_BEFORE_MS);
+  schedule(
+    Math.max(
+      MIN_REFRESH_DELAY_MS,
+      access.expiresAt - Date.now() - refreshLead(),
+    ),
+  );
   setState("signedIn");
+  return true;
 }
 
 async function signOutLocally() {
+  generation++;
   if (timer) clearTimeout(timer);
   timer = null;
   access = null;
   pendingMfa = null;
-  await clearRefreshToken();
-  setState("signedOut");
+  try {
+    await clearRefreshToken();
+  } finally {
+    setState("signedOut");
+  }
 }
 
 export function refresh(): Promise<AccessToken | null> {
@@ -126,7 +154,9 @@ export function refresh(): Promise<AccessToken | null> {
 }
 
 async function doRefresh(): Promise<AccessToken | null> {
+  const session = generation;
   const refreshToken = await loadRefreshToken();
+  if (session !== generation) return access;
   if (!refreshToken) {
     await signOutLocally();
     return null;
@@ -136,9 +166,10 @@ async function doRefresh(): Promise<AccessToken | null> {
     const { tokens } = await post<{ tokens: Tokens }>("/auth/refresh", {
       refreshToken,
     });
-    await adopt(tokens);
+    await adopt(tokens, session);
     return access;
   } catch (error) {
+    if (session !== generation) return access;
     const body = toErrorBody(error);
     if (body.status === 401 || body.status === 422) {
       await signOutLocally();
@@ -160,7 +191,7 @@ export function initSession() {
   });
 
   const onWake = () => {
-    if (access && access.expiresAt - Date.now() < REFRESH_BEFORE_MS) {
+    if (access && access.expiresAt - Date.now() < refreshLead()) {
       void refresh().catch(() => undefined);
     }
   };
@@ -181,7 +212,7 @@ export async function getAccessToken(
   if (
     access &&
     access.token !== rejected &&
-    access.expiresAt - Date.now() > MIN_VALID_MS
+    access.expiresAt - Date.now() > minValid()
   ) {
     return access;
   }
@@ -190,7 +221,9 @@ export async function getAccessToken(
 
 export async function finishSignIn(
   data: SignedInResponse | MfaRequiredResponse,
+  challenge?: typeof pendingMfa,
 ): Promise<SignInResult> {
+  if (challenge !== undefined && challenge !== pendingMfa) throw superseded();
   if ("mfaRequired" in data && data.mfaRequired) {
     pendingMfa = {
       token: data.mfaToken,
@@ -206,7 +239,10 @@ export async function finishSignIn(
   }
   const signedIn = data as SignedInResponse;
   pendingMfa = null;
-  await adopt(signedIn.tokens);
+  if (timer) clearTimeout(timer);
+  timer = null;
+  const session = ++generation;
+  if (!(await adopt(signedIn.tokens, session))) throw superseded();
   return {
     status: "signedIn",
     user: signedIn.user,
@@ -233,7 +269,7 @@ export async function verifyEmail(
   );
 }
 
-function currentMfaToken(): string {
+function currentChallenge(): NonNullable<typeof pendingMfa> {
   if (!pendingMfa || pendingMfa.expiresAt <= Date.now()) {
     pendingMfa = null;
     throw new HttpError({
@@ -242,39 +278,52 @@ function currentMfaToken(): string {
       message: "This sign-in has expired. Please sign in again.",
     });
   }
-  return pendingMfa.token;
+  return pendingMfa;
 }
 
 export async function verifyMfa(
   method: MfaMethod,
   code: string,
 ): Promise<SignInResult> {
-  const mfaToken = currentMfaToken();
+  const challenge = currentChallenge();
   const device = await getDevice();
   try {
     return await finishSignIn(
       await post("/auth/mfa/challenge/verify", {
-        mfaToken,
+        mfaToken: challenge.token,
         method,
         code,
         device,
       }),
+      challenge,
     );
   } catch (error) {
-    if (toErrorBody(error).code === "MFA_TOKEN_INVALID") pendingMfa = null;
+    if (
+      toErrorBody(error).code === "MFA_TOKEN_INVALID" &&
+      pendingMfa === challenge
+    )
+      pendingMfa = null;
     throw error;
   }
 }
 
 export async function sendMfaEmailCode(): Promise<{ sent: boolean }> {
-  return post("/auth/mfa/challenge/email", { mfaToken: currentMfaToken() });
+  return post("/auth/mfa/challenge/email", {
+    mfaToken: currentChallenge().token,
+  });
 }
 
 export async function logout(): Promise<void> {
-  const refreshToken = await loadRefreshToken();
-  await signOutLocally();
+  const refreshToken = await loadRefreshToken().catch(() => null);
+  let cleanupError: unknown = null;
+  try {
+    await signOutLocally();
+  } catch (error) {
+    cleanupError = error;
+  }
   if (refreshToken)
     await post("/auth/logout", { refreshToken }).catch(() => undefined);
+  if (cleanupError) throw cleanupError;
 }
 
 export async function authedPost<T>(url: string, body?: unknown): Promise<T> {

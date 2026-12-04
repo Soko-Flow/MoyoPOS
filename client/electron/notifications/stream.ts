@@ -122,11 +122,16 @@ async function readEvents(
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let carriageReturn = false;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) return;
     onActivity();
-    buffer += decoder.decode(value, { stream: true }).replace(/\r\n?/g, "\n");
+    let text = decoder.decode(value, { stream: true });
+    if (carriageReturn) text = `\r${text}`;
+    carriageReturn = text.endsWith("\r");
+    if (carriageReturn) text = text.slice(0, -1);
+    buffer += text.replace(/\r\n?/g, "\n");
     let end = buffer.indexOf("\n\n");
     while (end !== -1) {
       dispatchBlock(buffer.slice(0, end), onEvent);

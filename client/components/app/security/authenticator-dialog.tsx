@@ -57,13 +57,21 @@ export function AuthenticatorDialog({
   onOpenChange: (open: boolean) => void;
   onEnabled: () => void;
 }) {
+  const [locked, setLocked] = useState(false);
+
   return (
-    <Dialog open={open} onOpenChange={(next) => onOpenChange(next)}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !locked) onOpenChange(next);
+      }}
+    >
       <DialogContent>
         {open ? (
           <AuthenticatorSetupFlow
             onClose={() => onOpenChange(false)}
             onEnabled={onEnabled}
+            onBusy={setLocked}
           />
         ) : null}
       </DialogContent>
@@ -74,9 +82,11 @@ export function AuthenticatorDialog({
 function AuthenticatorSetupFlow({
   onClose,
   onEnabled,
+  onBusy,
 }: {
   onClose: () => void;
   onEnabled: () => void;
+  onBusy: (busy: boolean) => void;
 }) {
   const [step, setStep] = useState<Step>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -165,6 +175,7 @@ function AuthenticatorSetupFlow({
           <ScanStep
             setup={step.setup}
             onCancel={onClose}
+            onBusy={onBusy}
             onEnabled={(codes) => {
               onEnabled();
               if (codes?.length) setStep({ kind: "codes", codes });
@@ -180,9 +191,11 @@ function ScanStep({
   setup,
   onCancel,
   onEnabled,
+  onBusy,
 }: {
   setup: AuthenticatorSetup;
   onCancel: () => void;
+  onBusy: (busy: boolean) => void;
   onEnabled: (recoveryCodes: string[] | null) => void;
 }) {
   const [code, setCode] = useState("");
@@ -210,14 +223,17 @@ function ScanStep({
       return;
     }
     setPending(true);
+    onBusy(true);
     setError(null);
     try {
       const result = await authApi.enableAuthenticator(code);
+      onBusy(false);
       onEnabled(result.recoveryCodes);
     } catch (err) {
       setCode("");
       setError(messageFor(err));
     } finally {
+      onBusy(false);
       setPending(false);
     }
   }

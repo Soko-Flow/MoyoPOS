@@ -40,7 +40,8 @@ export function installInterceptors(instance: AxiosInstance): void {
           message: "Please sign in again.",
         });
       }
-      config.headers.set(HEADERS.authorization, `Bearer ${token}`);
+      config.headers.set(HEADERS.authorization, `Bearer ${token.token}`);
+      config._authSession = token.session;
     }
     return config;
   });
@@ -53,7 +54,8 @@ export function installInterceptors(instance: AxiosInstance): void {
       if (status === 401 && !config.skipAuth && !config._authRetried) {
         config._authRetried = true;
         const token = await getAccessToken({ rejected: bearerOf(config) });
-        if (token) return instance(config);
+        if (token && token.session === config._authSession)
+          return instance(config);
       }
 
       const attempt = config._retryCount ?? 0;

@@ -13,7 +13,7 @@ let options: TrayOptions | null = null;
 export function createTray(next: TrayOptions): void {
   options = next;
   tray = new Tray(nativeImage.createFromPath(next.icon));
-  tray.setToolTip("MarketFlow");
+  tray.setToolTip("Moyo");
   tray.on("click", next.onOpen);
 }
 
@@ -25,10 +25,10 @@ export function updateTray({
   muted: boolean;
 }): void {
   if (!tray || !options) return;
-  tray.setToolTip(unread > 0 ? `MarketFlow · ${unread} unread` : "MarketFlow");
+  tray.setToolTip(unread > 0 ? `Moyo · ${unread} unread` : "Moyo");
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Open MarketFlow", click: options.onOpen },
+      { label: "Open Moyo", click: options.onOpen },
       {
         label:
           unread > 0
@@ -44,7 +44,7 @@ export function updateTray({
         click: options.onTogglePause,
       },
       { type: "separator" },
-      { label: "Quit MarketFlow", click: options.onQuit },
+      { label: "Quit Moyo", click: options.onQuit },
     ]),
   );
 }

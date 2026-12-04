@@ -129,8 +129,29 @@ export function getTurnstileToken(
       },
     );
 
+    const leavesPage = (url: string) => {
+      try {
+        return new URL(url).origin !== origin;
+      } catch {
+        return true;
+      }
+    };
     win.webContents.on("will-navigate", (event, url) => {
-      if (new URL(url).origin !== origin) event.preventDefault();
+      if (leavesPage(url)) event.preventDefault();
+    });
+    win.webContents.on("will-redirect", (details) => {
+      if (!leavesPage(details.url)) return;
+      details.preventDefault();
+      if (details.isMainFrame)
+        finish(() =>
+          reject(
+            flowError(
+              "TURNSTILE_FAILED",
+              "The human check was redirected away. Please try again.",
+              403,
+            ),
+          ),
+        );
     });
     win.webContents.setWindowOpenHandler(({ url }) => {
       if (url.startsWith("https://")) void shell.openExternal(url);

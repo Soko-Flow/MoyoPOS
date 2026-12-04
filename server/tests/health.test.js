@@ -10,7 +10,7 @@ describe("GET /health", () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.status, "ok");
-    assert.equal(res.body.service, "marketflow-server");
+    assert.equal(res.body.service, "moyo-server");
     assert.ok(!Number.isNaN(Date.parse(res.body.time)));
   });
 });

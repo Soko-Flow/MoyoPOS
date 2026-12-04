@@ -4,10 +4,11 @@ const logger = require("../../lib/logger").child({
   module: "notifications.hub",
 });
 
-const CHANNEL = "marketflow:notifications";
+const CHANNEL = "moyo:notifications";
 
 const streams = new Map();
 let subscriber = null;
+let closing = false;
 
 function format(event, data, id) {
   const lines = [];
@@ -47,6 +48,10 @@ function ensureSubscriber() {
 }
 
 function addStream(userId, res) {
+  if (closing) {
+    res.end();
+    return () => {};
+  }
   ensureSubscriber();
   let set = streams.get(userId);
   if (!set) {
@@ -80,6 +85,7 @@ async function publish(userId, event, data) {
 }
 
 async function closeStreams() {
+  closing = true;
   for (const set of streams.values()) {
     for (const res of set) res.end();
   }

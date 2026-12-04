@@ -26,14 +26,13 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
     logger.info({ signal }, "Shutting down");
     const force = setTimeout(() => process.exit(1), 10000);
     force.unref();
-    void closeStreams().finally(() =>
-      server.close(async () => {
-        await closeQueues();
-        await disconnectPrisma();
-        await closeRedis();
-        await Sentry.close(2000);
-        process.exit(0);
-      }),
-    );
+    server.close(async () => {
+      await closeQueues();
+      await disconnectPrisma();
+      await closeRedis();
+      await Sentry.close(2000);
+      process.exit(0);
+    });
+    void closeStreams();
   });
 }

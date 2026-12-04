@@ -5,15 +5,14 @@ process.env.AUTH_ACCESS_TOKEN_SECRET = Buffer.alloc(32, 7).toString("base64");
 process.env.AUTH_OTP_PEPPER = Buffer.alloc(32, 9).toString("base64");
 process.env.AUTH_MFA_ENCRYPTION_KEY = Buffer.alloc(32, 5).toString("base64");
 process.env.GEOIP_DB_PATH = "";
-process.env.PUBLIC_API_URL = "https://api.test.marketflows.com";
+process.env.PUBLIC_API_URL = "https://api.test.moyopos.com";
 process.env.MARKETING_UNSUBSCRIBE_SECRET =
   "test-unsubscribe-secret-0123456789abcdef";
 process.env.SES_SNS_TOPIC_ARN =
-  "arn:aws:sns:eu-west-1:123456789012:marketflow-ses-events";
+  "arn:aws:sns:eu-west-1:123456789012:moyo-ses-events";
 process.env.MARKETING_SMTP_HOST = "email-smtp.eu-west-1.amazonaws.com";
-process.env.MARKETING_FROM_EMAIL = "news@news.marketflows.com";
-process.env.MARKETING_POSTAL_ADDRESS =
-  "MarketFlow, 1 Example Street, Goma, DR Congo";
+process.env.MARKETING_FROM_EMAIL = "news@news.moyopos.com";
+process.env.MARKETING_POSTAL_ADDRESS = "Moyo, 1 Example Street, Goma, DR Congo";
 
 const { randomUUID } = require("node:crypto");
 const { describe, it, before, after, mock } = require("node:test");
@@ -63,10 +62,10 @@ const fakeJob = (name, data) => ({
 
 const tag = randomUUID();
 const people = {
-  reader: `mkt-reader-${tag}@test.marketflows.com`,
-  optedOut: `mkt-optout-${tag}@test.marketflows.com`,
-  bounced: `mkt-bounced-${tag}@test.marketflows.com`,
-  pending: `mkt-pending-${tag}@test.marketflows.com`,
+  reader: `mkt-reader-${tag}@test.moyopos.com`,
+  optedOut: `mkt-optout-${tag}@test.moyopos.com`,
+  bounced: `mkt-bounced-${tag}@test.moyopos.com`,
+  pending: `mkt-pending-${tag}@test.moyopos.com`,
 };
 const ids = {};
 const campaignIds = [];
@@ -88,6 +87,17 @@ const ourDeliveries = (campaignId) =>
   getPrisma().marketingDelivery.findMany({
     where: { campaignId, userId: { in: Object.values(ids) } },
   });
+
+async function sentDelivery(name) {
+  const campaignId = await newCampaign(name);
+  await campaigns.startCampaign(campaignId);
+  await runCampaign(campaignId);
+  const [delivery] = (await ourDeliveries(campaignId)).filter(
+    (d) => d.userId === ids.reader,
+  );
+  assert.equal(delivery.status, "SENT");
+  return delivery;
+}
 
 const sesEvent = (event) =>
   request(app)
@@ -185,9 +195,7 @@ describe(
     });
 
     it("never sends the same delivery twice", async () => {
-      const [delivery] = (await ourDeliveries(campaignIds[0])).filter(
-        (d) => d.userId === ids.reader,
-      );
+      const delivery = await sentDelivery("Repeat");
       const before = mailed.length;
       await sendJob(
         fakeJob(JOB_NAMES.MARKETING.SEND, { deliveryId: delivery.id }),
@@ -248,14 +256,26 @@ describe(
     });
 
     it("follows the delivery through SES events", async () => {
-      const [delivery] = (await ourDeliveries(campaignIds[0])).filter(
-        (d) => d.userId === ids.reader,
-      );
+      const delivery = await sentDelivery("Tracked");
       const mail = { messageId: delivery.sesMessageId };
 
       let res = await sesEvent({ eventType: "Delivery", mail, delivery: {} });
       assert.equal(res.status, 200);
       let row = await getPrisma().marketingDelivery.findUnique({
+        where: { id: delivery.id },
+      });
+      assert.equal(row.status, "DELIVERED");
+
+      res = await sesEvent({
+        eventType: "Complaint",
+        mail,
+        complaint: {
+          complaintFeedbackType: "not-spam",
+          complainedRecipients: [{ emailAddress: people.reader }],
+        },
+      });
+      assert.equal(res.status, 200);
+      row = await getPrisma().marketingDelivery.findUnique({
         where: { id: delivery.id },
       });
       assert.equal(row.status, "DELIVERED");
@@ -274,7 +294,7 @@ describe(
       });
       assert.equal(row.status, "COMPLAINED");
 
-      const stats = await campaigns.campaignStats(campaignIds[0]);
+      const stats = await campaigns.campaignStats(delivery.campaignId);
       assert.ok(stats.COMPLAINED >= 1);
     });
   },

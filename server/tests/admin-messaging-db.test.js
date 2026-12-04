@@ -6,15 +6,14 @@ process.env.AUTH_OTP_PEPPER = Buffer.alloc(32, 9).toString("base64");
 process.env.AUTH_MFA_ENCRYPTION_KEY = Buffer.alloc(32, 5).toString("base64");
 process.env.AUTH_RATE_LIMIT_MAX = "1000";
 process.env.GEOIP_DB_PATH = "";
-process.env.PUBLIC_API_URL = "https://api.test.marketflows.com";
+process.env.PUBLIC_API_URL = "https://api.test.moyopos.com";
 process.env.MARKETING_UNSUBSCRIBE_SECRET =
   "test-unsubscribe-secret-0123456789abcdef";
 process.env.MARKETING_SMTP_HOST = "email-smtp.eu-west-1.amazonaws.com";
 process.env.MARKETING_SMTP_USER = "";
 process.env.MARKETING_SMTP_PASSWORD = "";
-process.env.MARKETING_FROM_EMAIL = "news@news.marketflows.com";
-process.env.MARKETING_POSTAL_ADDRESS =
-  "MarketFlow, 1 Example Street, Goma, DR Congo";
+process.env.MARKETING_FROM_EMAIL = "news@news.moyopos.com";
+process.env.MARKETING_POSTAL_ADDRESS = "Moyo, 1 Example Street, Goma, DR Congo";
 
 const { randomUUID } = require("node:crypto");
 const { describe, it, before, after, mock } = require("node:test");
@@ -44,7 +43,7 @@ const announcementJob = require("../src/jobs/announcement.job");
 
 const PASSWORD = "Integration-Pass-01";
 const run = randomUUID().slice(0, 8);
-const email = `messaging-${run}@test.marketflows.com`;
+const email = `messaging-${run}@test.moyopos.com`;
 const state = {};
 
 const device = () => ({ id: randomUUID(), name: "CI", platform: "linux" });
@@ -148,9 +147,10 @@ describe("admin messaging against a real database", { skip: !hasDb }, () => {
     await prisma.marketingCampaign.deleteMany({
       where: { name: { endsWith: run } },
     });
-    await prisma.announcement.deleteMany({
-      where: { createdById: state.userId },
-    });
+    if (state.userId)
+      await prisma.announcement.deleteMany({
+        where: { createdById: state.userId },
+      });
     await prisma.user.deleteMany({ where: { email } });
     await disconnectPrisma();
   });
@@ -240,14 +240,16 @@ describe("admin messaging against a real database", { skip: !hasDb }, () => {
     const first = await admin("post", path).send({});
     assert.equal(first.status, 202);
     const { id } = first.body.data.approval;
-    await as("post", `/auth/approvals/${id}/approve`).send({
+    const approved = await as("post", `/auth/approvals/${id}/approve`).send({
       method: "AUTHENTICATOR_APP",
       code: await freshAppCode(),
     });
+    assert.equal(approved.status, 200, JSON.stringify(approved.body));
 
-    await admin("patch", `/campaigns/${campaign.id}`).send({
+    const edited = await admin("patch", `/campaigns/${campaign.id}`).send({
       name: `B ${run}`,
     });
+    assert.equal(edited.status, 200, JSON.stringify(edited.body));
     const res = await admin("post", path).send({ approvalId: id });
     assert.equal(res.status, 403);
     assert.equal(res.body.error.code, "APPROVAL_REQUIRED");
@@ -296,7 +298,7 @@ describe("admin messaging against a real database", { skip: !hasDb }, () => {
   it("sends an announcement to the admin", async () => {
     const res = await admin("post", "/announcements").send({
       title: "Maintenance tonight",
-      body: "MarketFlow will be down for 10 minutes at 22:00.",
+      body: "Moyo will be down for 10 minutes at 22:00.",
       link: "/app/settings/",
       audience: "SELF",
     });

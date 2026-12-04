@@ -1,9 +1,9 @@
 require("./helpers/setup");
 const hasRedis = Boolean(process.env.TEST_REDIS_URL);
 process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? "";
-process.env.QUEUE_PREFIX = `marketflow:test:${process.pid}-${Date.now()}`;
+process.env.QUEUE_PREFIX = `moyo:test:${process.pid}-${Date.now()}`;
 process.env.SMTP_HOST = "smtp.test.local";
-process.env.SMTP_FROM_EMAIL = "no-reply@marketflow.test";
+process.env.SMTP_FROM_EMAIL = "no-reply@moyo.test";
 process.env.SMTP_USER = "";
 process.env.SMTP_PASSWORD = "";
 
@@ -17,7 +17,7 @@ mock.method(nodemailer, "createTransport", () => ({
     Promise.resolve({
       accepted: [message.to],
       rejected: [],
-      messageId: "<test@marketflow>",
+      messageId: "<test@moyo>",
     }),
   verify: () => Promise.resolve(true),
   close: () => {},

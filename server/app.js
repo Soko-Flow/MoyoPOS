@@ -32,7 +32,7 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/health", (req, res) => {
   res.json({
     status: "ok",
-    service: "marketflow-server",
+    service: "moyo-server",
     time: new Date().toISOString(),
   });
 });

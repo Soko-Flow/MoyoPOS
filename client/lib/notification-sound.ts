@@ -26,16 +26,19 @@ let context: AudioContext | null = null;
 let systemBuffer: Promise<AudioBuffer | null> | null = null;
 
 function loadSystemSound(ctx: AudioContext): Promise<AudioBuffer | null> {
-  systemBuffer ??= (async () => {
-    const result = await window.marketflow?.notifications
+  const request = (systemBuffer ??= (async () => {
+    const result = await window.moyo?.notifications
       ?.systemSound()
       .catch(() => null);
     if (!result?.ok || !result.data) return null;
     return await ctx
       .decodeAudioData(result.data.slice().buffer)
       .catch(() => null);
-  })();
-  return systemBuffer;
+  })().then((buffer) => {
+    if (!buffer && systemBuffer === request) systemBuffer = null;
+    return buffer;
+  }));
+  return request;
 }
 
 export async function playNotificationSound(

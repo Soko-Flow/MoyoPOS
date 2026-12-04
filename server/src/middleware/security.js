@@ -68,6 +68,11 @@ const globalLimiter = limiter("global", {
     (req.method === "POST" && req.path === "/api/v1/webhooks/ses"),
 });
 
+const webhookLimiter = limiter("webhook", {
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  limit: env.RATE_LIMIT_MAX,
+});
+
 const userLimiter = limiter("user", {
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   limit: env.USER_RATE_LIMIT_MAX,
@@ -114,6 +119,7 @@ module.exports = {
   corsMiddleware,
   compress,
   globalLimiter,
+  webhookLimiter,
   userLimiter,
   authLimiter,
   registerLimiter,

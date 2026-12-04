@@ -97,7 +97,12 @@ function TraceCollapsible({
   return (
     <Collapsible
       data-slot="trace-collapsible"
-      className={cn("flex w-full min-w-0 flex-col", className)}
+      className={(state) =>
+        cn(
+          "flex w-full min-w-0 flex-col",
+          typeof className === "function" ? className(state) : className
+        )
+      }
       {...props}
     />
   )
@@ -111,10 +116,12 @@ function TraceCollapsibleTrigger({
   return (
     <CollapsibleTrigger
       data-slot="trace-collapsible-trigger"
-      className={cn(
-        "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-none text-left text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring/50 has-[[data-status=error]]:text-destructive",
-        className
-      )}
+      className={(state) =>
+        cn(
+          "group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-none text-left text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring/50 has-[[data-status=error]]:text-destructive",
+          typeof className === "function" ? className(state) : className
+        )
+      }
       {...props}
     >
       {children}
@@ -130,7 +137,9 @@ function TraceCollapsibleContent({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof CollapsibleContent>) {
+}: Omit<React.ComponentProps<typeof CollapsibleContent>, "className"> & {
+  className?: string
+}) {
   return (
     <CollapsibleContent
       data-slot="trace-collapsible-content"

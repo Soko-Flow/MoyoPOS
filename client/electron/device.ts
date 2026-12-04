@@ -18,11 +18,17 @@ const PLATFORMS = {
 } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-let cached: Device | null = null;
+let loading: Promise<Device> | null = null;
 
-export async function getDevice(): Promise<Device> {
-  if (cached) return cached;
+export function getDevice(): Promise<Device> {
+  loading ??= loadDevice().catch((error: unknown) => {
+    loading = null;
+    throw error;
+  });
+  return loading;
+}
 
+async function loadDevice(): Promise<Device> {
   const dir = app.getPath("userData");
   const file = path.join(dir, "device.json");
 
@@ -39,11 +45,10 @@ export async function getDevice(): Promise<Device> {
   const platform = PLATFORMS[process.platform as keyof typeof PLATFORMS];
   if (!platform) throw new Error(`Unsupported platform: ${process.platform}`);
 
-  cached = {
+  return {
     id,
-    name: (os.hostname() || "MarketFlow desktop").slice(0, 100),
+    name: (os.hostname() || "Moyo desktop").slice(0, 100),
     platform,
     appVersion: app.getVersion(),
   };
-  return cached;
 }

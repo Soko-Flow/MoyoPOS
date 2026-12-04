@@ -27,7 +27,7 @@ export const features = [
   {
     title: "Offline mode",
     description:
-      "Keep selling when the internet drops. MarketFlow syncs your sales as soon as the connection is back.",
+      "Keep selling when the internet drops. Moyo syncs your sales as soon as the connection is back.",
   },
   {
     title: "Multiple locations",

@@ -1,9 +1,9 @@
 require("./helpers/setup");
 process.env.MARKETING_UNSUBSCRIBE_SECRET =
   "test-unsubscribe-secret-0123456789abcdef";
-process.env.PUBLIC_API_URL = "https://api.test.marketflows.com";
+process.env.PUBLIC_API_URL = "https://api.test.moyopos.com";
 process.env.SES_SNS_TOPIC_ARN =
-  "arn:aws:sns:eu-west-1:123456789012:marketflow-ses-events";
+  "arn:aws:sns:eu-west-1:123456789012:moyo-ses-events";
 
 const { generateKeyPairSync, createSign, randomUUID } = require("node:crypto");
 const { describe, it, mock, afterEach } = require("node:test");
@@ -63,7 +63,7 @@ describe("unsubscribe tokens", () => {
     const id = randomUUID();
     assert.equal(
       tokens.unsubscribeUrl(id),
-      `https://api.test.marketflows.com/api/v1/email/unsubscribe/${tokens.unsubscribeToken(id)}`,
+      `https://api.test.moyopos.com/api/v1/email/unsubscribe/${tokens.unsubscribeToken(id)}`,
     );
   });
 });

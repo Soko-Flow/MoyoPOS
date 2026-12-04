@@ -1,6 +1,6 @@
 require("./helpers/setup");
 process.env.SMTP_HOST = "smtp.test.local";
-process.env.SMTP_FROM_EMAIL = "no-reply@marketflow.test";
+process.env.SMTP_FROM_EMAIL = "no-reply@moyo.test";
 process.env.SMTP_USER = "";
 process.env.SMTP_PASSWORD = "";
 
@@ -49,7 +49,7 @@ describe("email job", () => {
     smtpReply = (message) => ({
       accepted: [message.to],
       rejected: [],
-      messageId: "<test@marketflow>",
+      messageId: "<test@moyo>",
     });
   });
 
@@ -59,11 +59,11 @@ describe("email job", () => {
     assert.deepEqual(await send(job), { delivered: true });
     assert.equal(sent.length, 1);
     assert.equal(sent[0].to, "cashier@shop.com");
-    assert.equal(sent[0].subject, "Register your MarketFlow account");
+    assert.equal(sent[0].subject, "Register your Moyo account");
     assert.match(sent[0].text, /123456/);
     assert.deepEqual(sent[0].from, {
-      name: "MarketFlow",
-      address: "no-reply@marketflow.test",
+      name: "Moyo",
+      address: "no-reply@moyo.test",
     });
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import {
@@ -85,6 +85,19 @@ export function ReauthForm({
   const [emailSent, setEmailSent] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
   const [error, setError] = useState<string | null>(null);
+  const closed = useRef(false);
+
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+
+  function cancel() {
+    closed.current = true;
+    onCancel();
+  }
 
   function switchTo(next: FormMethod) {
     setMethod(next);
@@ -97,11 +110,11 @@ export function ReauthForm({
     setError(null);
     try {
       await authApi.sendReauthEmailCode();
-      setEmailSent(true);
+      if (!closed.current) setEmailSent(true);
     } catch (err) {
-      setError(messageFor(err));
+      if (!closed.current) setError(messageFor(err));
     } finally {
-      setPending(null);
+      if (!closed.current) setPending(null);
     }
   }
 
@@ -110,11 +123,11 @@ export function ReauthForm({
     setError(null);
     try {
       await authApi.reauthWithPasskey();
-      onDone();
+      if (!closed.current) onDone();
     } catch (err) {
-      if (!isCancelled(err)) setError(messageFor(err));
+      if (!closed.current && !isCancelled(err)) setError(messageFor(err));
     } finally {
-      setPending(null);
+      if (!closed.current) setPending(null);
     }
   }
 
@@ -139,12 +152,13 @@ export function ReauthForm({
     setError(null);
     try {
       await authApi.reauth(body);
+      if (closed.current) return;
       setValue("");
       onDone();
     } catch (err) {
-      setError(messageFor(err));
+      if (!closed.current) setError(messageFor(err));
     } finally {
-      setPending(null);
+      if (!closed.current) setPending(null);
     }
   }
 
@@ -299,7 +313,7 @@ export function ReauthForm({
         <Button
           type="button"
           variant="ghost"
-          onClick={onCancel}
+          onClick={cancel}
           disabled={pending === "verify"}
         >
           Cancel

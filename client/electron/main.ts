@@ -25,15 +25,24 @@ import { registerNotificationsIpc } from "./notifications/ipc";
 
 const isDev = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:3000";
-const APP_HOST = "marketflow";
+const APP_HOST = "moyo";
 const APP_URL = `app://${APP_HOST}/`;
 
 const OUT_DIR = path.join(__dirname, "..", "out");
 
-const APP_ID = "com.marketflows.app";
+const APP_ID = "com.moyopos.app";
 const ICON_DIR = isDev
   ? path.join(__dirname, "..", "public", "icons")
-  : path.join(OUT_DIR, "icons");
+  : path
+      .join(OUT_DIR, "icons")
+      .replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+
+function toastIcon(): string {
+  return path.join(
+    ICON_DIR,
+    nativeTheme.shouldUseDarkColors ? "icon-white-192.png" : "icon-192.png",
+  );
+}
 
 function windowIcon(): string {
   return path.join(
@@ -136,6 +145,27 @@ async function serveApp(request: Request): Promise<Response> {
   return new Response(file.body, { status, headers });
 }
 
+function relaunchCommand(): string {
+  const args = app.isPackaged
+    ? []
+    : [app.getAppPath(), ...(isDev ? ["--dev"] : [])];
+  return [process.execPath, ...args].map((part) => `"${part}"`).join(" ");
+}
+
+function applyWindowIcon(target: BrowserWindow): void {
+  const icon = windowIcon();
+  target.setIcon(icon);
+  if (process.platform === "win32") {
+    target.setAppDetails({
+      appId: APP_ID,
+      appIconPath: icon,
+      appIconIndex: 0,
+      relaunchCommand: relaunchCommand(),
+      relaunchDisplayName: "Moyo",
+    });
+  }
+}
+
 function assertSender(event: IpcMainInvokeEvent): void {
   const url = event.senderFrame?.url;
   if (!url || !isAppUrl(url))
@@ -148,7 +178,7 @@ function createWindow(): void {
     height: 800,
     minWidth: 960,
     minHeight: 600,
-    title: "MarketFlow",
+    title: "Moyo",
     icon: windowIcon(),
     show: false,
     autoHideMenuBar: true,
@@ -161,6 +191,8 @@ function createWindow(): void {
       spellcheck: false,
     },
   });
+
+  applyWindowIcon(win);
 
   win.once("ready-to-show", () => {
     if (startHidden) startHidden = false;
@@ -209,9 +241,7 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow();
-});
+app.on("activate", () => showWindow());
 
 void app.whenReady().then(() => {
   protocol.handle("app", serveApp);
@@ -241,12 +271,12 @@ void app.whenReady().then(() => {
   void initNotifications({
     getWindow: () => win,
     showWindow,
-    toastIcon: path.join(ICON_DIR, "icon-192.png"),
+    toastIcon,
     trayIcon: windowIcon(),
   });
 
   nativeTheme.on("updated", () => {
-    win?.setIcon(windowIcon());
+    if (win) applyWindowIcon(win);
     refreshTrayIcon(windowIcon());
   });
 

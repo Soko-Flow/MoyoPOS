@@ -14,7 +14,7 @@ const PAGE_CSP =
 const INVALID = {
   title: "This link doesn't work",
   message:
-    "The unsubscribe link is incomplete or was changed. Use the link from the email again, or turn off news and offers in MarketFlow under Settings → Notifications.",
+    "The unsubscribe link is incomplete or was changed. Use the link from the email again, or turn off news and offers in Moyo under Settings → Notifications.",
 };
 
 function sendPage(res, status, { title, message, button }) {
@@ -28,7 +28,7 @@ function sendPage(res, status, { title, message, button }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)} · MarketFlow</title>
+<title>${escapeHtml(title)} · Moyo</title>
 <style>
 body{margin:0;background:#fff;color:#1d1d1f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif}
 main{max-width:480px;margin:80px auto;padding:0 24px}
@@ -62,7 +62,7 @@ exports.unsubscribePage = (req, res) => {
   if (!readUnsubscribeToken(req.valid.params.token))
     return sendPage(res, 400, INVALID);
   return sendPage(res, 200, {
-    title: "Unsubscribe from MarketFlow news?",
+    title: "Unsubscribe from Moyo news?",
     message:
       "You'll stop getting product news and offers by email. Security alerts and sign-in codes still arrive.",
     button: "Unsubscribe",
@@ -78,7 +78,7 @@ exports.unsubscribe = async (req, res) => {
   return sendPage(res, 200, {
     title: "You're unsubscribed",
     message:
-      "You won't get MarketFlow news and offers by email any more. You can turn them back on in MarketFlow under Settings → Notifications.",
+      "You won't get Moyo news and offers by email any more. You can turn them back on in Moyo under Settings → Notifications.",
   });
 };
 

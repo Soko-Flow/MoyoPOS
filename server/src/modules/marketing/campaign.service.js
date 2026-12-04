@@ -33,7 +33,7 @@ const queueStart = (campaignId) =>
     "marketing",
     JOB_NAMES.MARKETING.START_CAMPAIGN,
     { campaignId },
-    { jobId: `campaign-start-${campaignId}` },
+    { jobId: `campaign-start-${campaignId}`, removeOnFail: true },
   );
 
 async function notChanged(campaignId, message, db = getPrisma()) {
@@ -51,13 +51,19 @@ const sendable = (campaignId, updatedAt) => ({
   ...(updatedAt && { updatedAt }),
 });
 
+const due = (campaignId, now) => ({
+  id: campaignId,
+  status: "SCHEDULED",
+  scheduledAt: { lte: now },
+});
+
 const CHANGED = "This campaign changed or was already sent";
 
-async function startCampaign(campaignId, { tx, updatedAt } = {}) {
+async function startCampaign(campaignId, { tx, updatedAt, dueBy } = {}) {
   config.ensureSending();
   const db = tx ?? getPrisma();
   const started = await db.marketingCampaign.updateMany({
-    where: sendable(campaignId, updatedAt),
+    where: dueBy ? due(campaignId, dueBy) : sendable(campaignId, updatedAt),
     data: { status: "SENDING", startedAt: new Date() },
   });
   if (started.count === 0)
@@ -155,7 +161,7 @@ async function startDueCampaigns(now = new Date()) {
   let started = 0;
   for (const { id } of due) {
     try {
-      await startCampaign(id);
+      await startCampaign(id, { dueBy: now });
       started += 1;
     } catch (err) {
       if (!(err instanceof ConflictError)) throw err;

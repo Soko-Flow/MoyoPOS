@@ -15,7 +15,7 @@ import type { SignInResult } from "./session";
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const SCOPES = "openid email profile";
 
-const BACK_TO_APP = "You can close this tab and go back to MarketFlow.";
+const BACK_TO_APP = "You can close this tab and go back to Moyo.";
 
 async function authorize(): Promise<{
   code: string;
@@ -61,7 +61,7 @@ async function authorize(): Promise<{
           status: 400,
           html: resultPage(
             "This sign-in link has expired",
-            "Go back to MarketFlow and try again.",
+            "Go back to Moyo and try again.",
           ),
         };
       }
@@ -91,7 +91,7 @@ async function authorize(): Promise<{
           status: 400,
           html: resultPage(
             "Google sign-in failed",
-            "Go back to MarketFlow and try again.",
+            "Go back to Moyo and try again.",
           ),
           outcome: {
             ok: false,
@@ -107,7 +107,7 @@ async function authorize(): Promise<{
         status: 200,
         html: resultPage(
           "Almost done",
-          "Go back to MarketFlow to finish signing in. You can close this tab.",
+          "Go back to Moyo to finish signing in. You can close this tab.",
         ),
         outcome: { ok: true, value: code },
       };

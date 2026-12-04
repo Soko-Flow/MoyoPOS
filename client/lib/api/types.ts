@@ -23,7 +23,7 @@ export type IpcResult<T> =
 
 export type MfaMethod = "AUTHENTICATOR_APP" | "EMAIL_OTP" | "RECOVERY_CODE";
 export type AuthState = "unknown" | "signedIn" | "signedOut";
-export type AccessToken = { token: string; expiresAt: number };
+export type AccessToken = { token: string; expiresAt: number; session: number };
 
 export type AuthUser = { id: string; name: string; email: string };
 

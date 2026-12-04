@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = pageMetadata({
   title: "Contact support",
-  description: "Get help with MarketFlow.",
+  description: "Get help with Moyo.",
   path: "/legal/support/",
   index: false,
 });

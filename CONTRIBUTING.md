@@ -1,4 +1,4 @@
-# Contributing to MarketFlow
+# Contributing to Moyo
 
 ## Branch flow
 

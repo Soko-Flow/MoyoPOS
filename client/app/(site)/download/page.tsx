@@ -6,7 +6,7 @@ import { pageMetadata } from "@/lib/metadata";
 export const metadata: Metadata = pageMetadata({
   title: "Download for Windows",
   description:
-    "Download the MarketFlow point of sale app for Windows 10 and Windows 11.",
+    "Download the Moyo point of sale app for Windows 10 and Windows 11.",
   path: "/download/",
 });
 
@@ -15,10 +15,10 @@ export default function DownloadPage() {
     <section className="mx-auto w-full max-w-3xl px-4 py-16">
       <JsonLd data={softwareApplication} />
       <h1 className="text-4xl font-semibold tracking-tight">
-        Download MarketFlow for Windows
+        Download Moyo for Windows
       </h1>
       <p className="mt-4 text-lg text-muted-foreground">
-        Install MarketFlow on the computers at your counter, your office or your
+        Install Moyo on the computers at your counter, your office or your
         reception.
       </p>
       {/* Replace with a link to the signed installer once a release is published. */}

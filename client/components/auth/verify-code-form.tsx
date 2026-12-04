@@ -139,7 +139,7 @@ export function VerifyCodeForm() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!flow) return;
+    if (!flow || pending !== null) return;
     if (code.length !== length) {
       setErrors({
         code: isBackupCode
@@ -239,7 +239,7 @@ export function VerifyCodeForm() {
                   . It expires in 5 minutes.
                 </>
               ) : method === "AUTHENTICATOR_APP" ? (
-                "Open your authenticator app and enter the 6-digit code for MarketFlow."
+                "Open your authenticator app and enter the 6-digit code for Moyo."
               ) : method === "EMAIL_OTP" ? (
                 "We emailed you a 6-digit sign-in code. It expires in 5 minutes."
               ) : (
@@ -262,10 +262,17 @@ export function VerifyCodeForm() {
               autoComplete="one-time-code"
               autoFocus
               value={code}
+              pasteTransformer={
+                isBackupCode
+                  ? (pasted) => pasted.replace(/[s-]/g, "").toUpperCase()
+                  : (pasted) => pasted.replace(/s/g, "")
+              }
               onChange={(value) =>
                 setCode(isBackupCode ? value.toUpperCase() : value)
               }
-              onComplete={() => formRef.current?.requestSubmit()}
+              onComplete={() => {
+                if (pending === null) formRef.current?.requestSubmit();
+              }}
               disabled={pending === "verify"}
               containerClassName="w-full"
             >

@@ -283,7 +283,7 @@ export function RegisterForm() {
                 onCheckedChange={(checked) => setMarketingOptIn(checked)}
                 disabled={pending !== null}
               />
-              Send me product news and offers from MarketFlow by email. I can
+              Send me product news and offers from Moyo by email. I can
               unsubscribe at any time.
             </label>
           </div>

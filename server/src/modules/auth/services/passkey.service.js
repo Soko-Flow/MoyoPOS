@@ -12,6 +12,10 @@ const { formatTime, formatLocation } = require("./session.service");
 const { recordEvent } = require("../../security/security.service");
 const config = require("../auth.config");
 const notifications = require("../../notifications/notification.service");
+const {
+  lockUser,
+  ensureAnotherSignInMethod,
+} = require("../utils/signInMethods");
 
 const noPasskeys = () =>
   new AppError("Add a passkey first", {
@@ -218,18 +222,21 @@ async function listPasskeys(userId) {
 }
 
 async function deletePasskey(userId, passkeyId, context) {
-  const prisma = getPrisma();
-  const passkey = await prisma.passkey.findFirst({
-    where: { id: passkeyId, userId },
-    select: {
-      id: true,
-      deviceName: true,
-      user: { select: { id: true, name: true, email: true } },
-    },
+  const passkey = await getPrisma().$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const found = await tx.passkey.findFirst({
+      where: { id: passkeyId, userId },
+      select: {
+        id: true,
+        deviceName: true,
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
+    if (!found) throw new NotFoundError("Passkey not found");
+    await ensureAnotherSignInMethod(tx, userId, { passkeyId: found.id });
+    await tx.passkey.deleteMany({ where: { id: found.id, userId } });
+    return found;
   });
-  if (!passkey) throw new NotFoundError("Passkey not found");
-
-  await prisma.passkey.deleteMany({ where: { id: passkey.id, userId } });
   logger.info({ userId, passkeyId }, "Passkey removed");
   await recordEvent("authn_passkey_removed", {
     userId,

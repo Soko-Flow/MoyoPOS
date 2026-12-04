@@ -33,7 +33,7 @@ const AUTH_ERRORS: Record<string, string> = {
   REAUTH_REQUIRED:
     "For your security, sign in again before making this change.",
   BROWSER_TIMEOUT: "The browser step took too long. Please try again.",
-  BROWSER_OPEN_FAILED: "MarketFlow couldn't open your browser.",
+  BROWSER_OPEN_FAILED: "Moyo couldn't open your browser.",
   TURNSTILE_REQUIRED: "We couldn't confirm you're human. Please try again.",
   TURNSTILE_FAILED: "We couldn't confirm you're human. Please try again.",
   TURNSTILE_NOT_CONFIGURED: "Sign-up isn't available right now.",
@@ -47,7 +47,7 @@ const AUTH_ERRORS: Record<string, string> = {
   MFA_NOT_ENABLED: "Turn on two-factor authentication first.",
   OAUTH_ALREADY_LINKED: "This Google account is already linked.",
   OAUTH_ACCOUNT_IN_USE:
-    "This Google account is linked to another MarketFlow account.",
+    "This Google account is linked to another Moyo account.",
   OAUTH_PROVIDER_LINKED: "A Google account is already linked. Unlink it first.",
   LAST_SIGN_IN_METHOD:
     "Add a password or passkey first, so you can still sign in.",
@@ -56,18 +56,18 @@ const AUTH_ERRORS: Record<string, string> = {
     "You're the last system admin. Make someone else an admin first.",
   VALIDATION_ERROR: "Some details aren't valid. Check them and try again.",
   NETWORK_ERROR:
-    "Can't reach MarketFlow. Check your internet connection and try again.",
-  TIMEOUT: "MarketFlow took too long to answer. Please try again.",
+    "Can't reach Moyo. Check your internet connection and try again.",
+  TIMEOUT: "Moyo took too long to answer. Please try again.",
   EXTERNAL_SERVICE_ERROR:
-    "A service MarketFlow depends on isn't answering. Try again in a moment.",
-  DESKTOP_ONLY: "Sign-in only works in the MarketFlow desktop app.",
+    "A service Moyo depends on isn't answering. Try again in a moment.",
+  DESKTOP_ONLY: "Sign-in only works in the Moyo desktop app.",
 };
 
 export function messageFor(error: unknown): string {
   const apiError = toApiError(error);
   if (AUTH_ERRORS[apiError.code]) return AUTH_ERRORS[apiError.code];
   if (apiError.status >= 500)
-    return "MarketFlow is having trouble right now. Try again in a moment.";
+    return "Moyo is having trouble right now. Try again in a moment.";
   return "Something went wrong. Please try again.";
 }
 

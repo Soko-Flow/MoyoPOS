@@ -85,7 +85,7 @@ export function toApiError(error: unknown): ApiError {
     return new ApiError({
       status: 0,
       code: "NETWORK_ERROR",
-      message: "Can't reach the MarketFlow server.",
+      message: "Can't reach the Moyo server.",
     });
   }
 

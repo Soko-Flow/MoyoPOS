@@ -7,42 +7,42 @@ const copy = {
     subject: "Two-factor sign-in is on",
     title: "Authenticator app added",
     message:
-      "An authenticator app was set up for two-factor sign-in on your MarketFlow account.",
+      "An authenticator app was set up for two-factor sign-in on your Moyo account.",
   },
   "app-disabled": {
     subject: "Authenticator app removed",
     title: "Authenticator app removed",
     message:
-      "The authenticator app was removed from two-factor sign-in on your MarketFlow account.",
+      "The authenticator app was removed from two-factor sign-in on your Moyo account.",
   },
   "email-enabled": {
     subject: "Email two-factor sign-in is on",
     title: "Email codes turned on",
     message:
-      "Email codes were turned on for two-factor sign-in on your MarketFlow account.",
+      "Email codes were turned on for two-factor sign-in on your Moyo account.",
   },
   "email-disabled": {
     subject: "Email two-factor sign-in is off",
     title: "Email codes turned off",
     message:
-      "Email codes were turned off for two-factor sign-in on your MarketFlow account.",
+      "Email codes were turned off for two-factor sign-in on your Moyo account.",
   },
   "codes-regenerated": {
     subject: "New backup codes were created",
     title: "New backup codes",
     message:
-      "New backup codes were created for your MarketFlow account. The old codes no longer work.",
+      "New backup codes were created for your Moyo account. The old codes no longer work.",
   },
   "code-used": {
     subject: "A backup code was used to sign in",
     title: "Backup code used",
-    message: "A backup code was used to sign in to your MarketFlow account.",
+    message: "A backup code was used to sign in to your Moyo account.",
   },
   "reset-by-admin": {
     subject: "Two-factor sign-in was turned off",
     title: "Two-factor sign-in reset",
     message:
-      "A MarketFlow administrator turned off two-factor sign-in on your account and removed your backup codes. Turn it on again from your security settings.",
+      "A Moyo administrator turned off two-factor sign-in on your account and removed your backup codes. Turn it on again from your security settings.",
   },
 };
 

@@ -1,4 +1,5 @@
 import { app } from "electron";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { SoundName } from "./types";
@@ -90,16 +91,31 @@ export function applyLoginItem(settings: DeviceSettings): void {
   });
 }
 
-export async function updateSettings(patch: unknown): Promise<DeviceSettings> {
+let saving: Promise<unknown> = Promise.resolve();
+
+export function updateSettings(patch: unknown): Promise<DeviceSettings> {
+  const run = saving.then(
+    () => saveSettings(patch),
+    () => saveSettings(patch),
+  );
+  saving = run.catch(() => undefined);
+  return run;
+}
+
+async function saveSettings(patch: unknown): Promise<DeviceSettings> {
   const previous = await getSettings();
   const next = merge(previous, patch);
-  cached = next;
 
   const file = filePath();
-  const tmp = `${file}.tmp`;
+  const tmp = `${file}.${randomUUID()}.tmp`;
   await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(tmp, JSON.stringify(next), { mode: 0o600 });
-  await fs.rename(tmp, file);
+  try {
+    await fs.writeFile(tmp, JSON.stringify(next), { mode: 0o600 });
+    await fs.rename(tmp, file);
+  } finally {
+    await fs.rm(tmp, { force: true });
+  }
+  cached = next;
 
   if (next.startWithWindows !== previous.startWithWindows) applyLoginItem(next);
   for (const listener of listeners) listener(next);

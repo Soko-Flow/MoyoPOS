@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "MarketFlow API",
-    "description": "Requests for the MarketFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\n\n`deviceId` is generated on the first Verify Email or Login and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+    "name": "Moyo API",
+    "description": "Requests for the Moyo server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\n\n`deviceId` is generated on the first Verify Email or Login and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -523,7 +523,7 @@
     },
     {
       "name": "Auth – Google",
-      "description": "Requests for the MarketFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\nGoogle: Google – Start → sign in in a browser → paste the redirect URL into `googleCode` → Google Sign-In. Creates the account on first use, or links it to an existing account with the same email.\n\n`deviceId` is generated on the first Verify Email, Login or Google Sign-In and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+      "description": "Requests for the Moyo server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\nGoogle: Google – Start → sign in in a browser → paste the redirect URL into `googleCode` → Google Sign-In. Creates the account on first use, or links it to an existing account with the same email.\n\n`deviceId` is generated on the first Verify Email, Login or Google Sign-In and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
       "item": [
         {
           "name": "Google – Start",
@@ -3250,7 +3250,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Postman campaign\",\n  \"subject\": \"News from MarketFlow\",\n  \"preheader\": \"What changed this month\",\n  \"bodyMarkdown\": \"# Hello\\n\\nSomething **new** is here.\"\n}",
+              "raw": "{\n  \"name\": \"Postman campaign\",\n  \"subject\": \"News from Moyo\",\n  \"preheader\": \"What changed this month\",\n  \"bodyMarkdown\": \"# Hello\\n\\nSomething **new** is here.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3336,7 +3336,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"subject\": \"Fresh news from MarketFlow\",\n  \"preheader\": null\n}",
+              "raw": "{\n  \"subject\": \"Fresh news from Moyo\",\n  \"preheader\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3364,7 +3364,7 @@
                   "const { data } = pm.response.json();",
                   "const token = data?.text?.match(/unsubscribe\\/([^\\s]+)/)?.[1];",
                   "if (token) pm.environment.set('unsubscribeToken', token);",
-                  "console.log(data?.text);"
+                  "console.log({ subject: data?.subject, unsubscribeTokenSaved: Boolean(token) });"
                 ]
               }
             }
@@ -3722,7 +3722,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Maintenance tonight\",\n  \"body\": \"MarketFlow will be down for 10 minutes at 22:00.\",\n  \"link\": \"/app/notifications/\",\n  \"audience\": \"SELF\"\n}",
+              "raw": "{\n  \"title\": \"Maintenance tonight\",\n  \"body\": \"Moyo will be down for 10 minutes at 22:00.\",\n  \"link\": \"/app/notifications/\",\n  \"audience\": \"SELF\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -4,29 +4,35 @@ import type { AccessToken, AuthState } from "./types";
 
 let cached: AccessToken | null = null;
 let inflight: Promise<AccessToken | null> | null = null;
+let epoch = 0;
 
 export async function getAccessToken(
   options: { rejected?: string } = {},
-): Promise<string | null> {
+): Promise<AccessToken | null> {
   const { rejected } = options;
   if (
     cached &&
     cached.token !== rejected &&
     cached.expiresAt - Date.now() > ACCESS_TOKEN_MIN_TTL_MS
   ) {
-    return cached.token;
+    return cached;
   }
-  inflight ??= viaBridge<AccessToken | null>((b) =>
+  const started = epoch;
+  const request = (inflight ??= viaBridge<AccessToken | null>((b) =>
     b.auth.getAccessToken(rejected ? { rejected } : undefined),
   ).finally(() => {
-    inflight = null;
-  });
-  cached = await inflight;
-  return cached?.token ?? null;
+    if (inflight === request) inflight = null;
+  }));
+  const token = await request;
+  if (started !== epoch) return null;
+  cached = token;
+  return token;
 }
 
 export function clearAccessToken(): void {
+  epoch++;
   cached = null;
+  inflight = null;
 }
 
 export function getAuthState(): Promise<AuthState> {
@@ -37,7 +43,7 @@ export function onAuthStateChange(
   callback: (state: AuthState) => void,
 ): () => void {
   return desktopBridge().auth.onChange((state) => {
-    if (state !== "signedIn") cached = null;
+    if (state !== "signedIn") clearAccessToken();
     callback(state);
   });
 }
