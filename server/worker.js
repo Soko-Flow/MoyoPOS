@@ -9,6 +9,7 @@ const { closeQueues } = require("./src/queues");
 const { closeRedis } = require("./src/lib/redis");
 const { QUEUES } = require("./src/queues/definitions");
 const { disconnectPrisma } = require("./src/lib/database");
+const { closeMarketingMailer } = require("./src/lib/marketingMailer");
 
 async function main() {
   const handle = startWorkers();
@@ -30,6 +31,7 @@ async function main() {
       await closeQueues();
       await disconnectPrisma();
       await closeMailer();
+      closeMarketingMailer();
       await closeRedis();
     });
   }

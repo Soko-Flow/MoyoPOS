@@ -2,4 +2,9 @@ module.exports = {
   EMAIL: { SEND: "send-email" },
   REPORTS: { EXPORT: "export-report" },
   MAINTENANCE: { CLEANUP_TOKENS: "cleanup-expired-tokens" },
+  MARKETING: {
+    START_CAMPAIGN: "start-campaign",
+    SEND: "send-campaign-email",
+    START_DUE: "start-due-campaigns",
+  },
 };

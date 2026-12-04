@@ -32,7 +32,8 @@
     "prisma:generate": "prisma generate --config prisma7.config.cjs",
     "prisma:migrate": "prisma migrate dev --config prisma7.config.cjs",
     "prisma:deploy": "prisma migrate deploy --config prisma7.config.cjs",
-    "prisma:studio": "prisma studio --config prisma7.config.cjs"
+    "prisma:studio": "prisma studio --config prisma7.config.cjs",
+    "marketing:test": "node scripts/send-marketing-test.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",
@@ -52,6 +53,7 @@
     "helmet": "^8.3.0",
     "ioredis": "^6.1.0",
     "jsonwebtoken": "^9.0.3",
+    "markdown-it": "^15.0.3",
     "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "pino": "^10.4.0",

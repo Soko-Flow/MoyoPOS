@@ -10,6 +10,7 @@ const handlersByQueue = {
   email: require("../jobs/email.job").handlers,
   reports: require("../jobs/reports.job").handlers,
   maintenance: require("../jobs/maintenance.job").handlers,
+  marketing: require("../jobs/marketing.job").handlers,
 };
 
 function startWorkers() {
@@ -22,6 +23,7 @@ function startWorkers() {
       connection,
       prefix: env.QUEUE_PREFIX,
       concurrency: def.concurrency,
+      ...(def.limiter && { limiter: def.limiter }),
     });
 
     worker.on("completed", (job) => {

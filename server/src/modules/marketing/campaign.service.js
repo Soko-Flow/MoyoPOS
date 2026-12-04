@@ -1,0 +1,161 @@
+const { getPrisma } = require("../../lib/database");
+const queues = require("../../queues");
+const JOB_NAMES = require("../../queues/jobNames");
+const {
+  ConflictError,
+  NotFoundError,
+  BadRequestError,
+} = require("../../errors");
+const config = require("./marketing.config");
+
+const STUCK_MS = 5 * 60 * 1000;
+const DELIVERY_STATUSES = [
+  "QUEUED",
+  "SENDING",
+  "SENT",
+  "DELIVERED",
+  "BOUNCED",
+  "COMPLAINED",
+  "SKIPPED",
+  "FAILED",
+];
+
+const queueStart = (campaignId) =>
+  queues.enqueue(
+    "marketing",
+    JOB_NAMES.MARKETING.START_CAMPAIGN,
+    { campaignId },
+    { jobId: `campaign-start-${campaignId}` },
+  );
+
+async function notChanged(campaignId, message) {
+  const exists = await getPrisma().marketingCampaign.count({
+    where: { id: campaignId },
+  });
+  return exists
+    ? new ConflictError(message)
+    : new NotFoundError("Campaign not found");
+}
+
+async function startCampaign(campaignId) {
+  config.ensureSending();
+  const started = await getPrisma().marketingCampaign.updateMany({
+    where: { id: campaignId, status: { in: ["DRAFT", "SCHEDULED"] } },
+    data: { status: "SENDING", startedAt: new Date() },
+  });
+  if (started.count === 0)
+    throw await notChanged(
+      campaignId,
+      "Only a draft or scheduled campaign can be sent",
+    );
+  await queueStart(campaignId);
+}
+
+async function scheduleCampaign(campaignId, scheduledAt) {
+  if (!(scheduledAt instanceof Date) || scheduledAt.getTime() <= Date.now())
+    throw new BadRequestError("Pick a time in the future");
+  config.ensureSending();
+  const scheduled = await getPrisma().marketingCampaign.updateMany({
+    where: { id: campaignId, status: { in: ["DRAFT", "SCHEDULED"] } },
+    data: { status: "SCHEDULED", scheduledAt },
+  });
+  if (scheduled.count === 0)
+    throw await notChanged(
+      campaignId,
+      "Only a draft or scheduled campaign can be scheduled",
+    );
+}
+
+async function cancelCampaign(campaignId) {
+  const prisma = getPrisma();
+  const skipped = await prisma.$transaction(async (tx) => {
+    const cancelled = await tx.marketingCampaign.updateMany({
+      where: {
+        id: campaignId,
+        status: { in: ["DRAFT", "SCHEDULED", "SENDING"] },
+      },
+      data: { status: "CANCELLED", cancelledAt: new Date() },
+    });
+    if (cancelled.count === 0) return null;
+    const { count } = await tx.marketingDelivery.updateMany({
+      where: { campaignId, status: "QUEUED" },
+      data: { status: "SKIPPED", error: "cancelled" },
+    });
+    return count;
+  });
+  if (skipped === null)
+    throw await notChanged(
+      campaignId,
+      "This campaign can no longer be cancelled",
+    );
+  return { skipped };
+}
+
+async function finishIfDone(db, campaignId) {
+  const campaign = await db.marketingCampaign.findUnique({
+    where: { id: campaignId },
+    select: { status: true, audienceReadyAt: true },
+  });
+  if (campaign?.status !== "SENDING" || !campaign.audienceReadyAt) return false;
+  const pending = await db.marketingDelivery.count({
+    where: { campaignId, status: { in: ["QUEUED", "SENDING"] } },
+  });
+  if (pending > 0) return false;
+  const done = await db.marketingCampaign.updateMany({
+    where: { id: campaignId, status: "SENDING" },
+    data: { status: "SENT", sentAt: new Date() },
+  });
+  return done.count > 0;
+}
+
+async function startDueCampaigns(now = new Date()) {
+  const prisma = getPrisma();
+  const due = await prisma.marketingCampaign.findMany({
+    where: { status: "SCHEDULED", scheduledAt: { lte: now } },
+    select: { id: true },
+  });
+  let started = 0;
+  for (const { id } of due) {
+    try {
+      await startCampaign(id);
+      started += 1;
+    } catch (err) {
+      if (!(err instanceof ConflictError)) throw err;
+    }
+  }
+
+  const stuck = await prisma.marketingCampaign.findMany({
+    where: {
+      status: "SENDING",
+      audienceReadyAt: null,
+      startedAt: { lt: new Date(now.getTime() - STUCK_MS) },
+    },
+    select: { id: true },
+  });
+  for (const { id } of stuck) await queueStart(id);
+
+  return { started, requeued: stuck.length };
+}
+
+async function campaignStats(campaignId) {
+  const rows = await getPrisma().marketingDelivery.groupBy({
+    by: ["status"],
+    where: { campaignId },
+    _count: { _all: true },
+  });
+  return Object.fromEntries(
+    DELIVERY_STATUSES.map((status) => [
+      status,
+      rows.find((row) => row.status === status)?._count._all ?? 0,
+    ]),
+  );
+}
+
+module.exports = {
+  startCampaign,
+  scheduleCampaign,
+  cancelCampaign,
+  finishIfDone,
+  startDueCampaigns,
+  campaignStats,
+};

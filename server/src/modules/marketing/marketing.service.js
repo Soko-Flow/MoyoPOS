@@ -7,6 +7,12 @@ const WORDING = Object.freeze({
   SETTINGS: "Product news and offers by email",
 });
 
+const DELIVERY_UPDATES = {
+  Delivery: { status: "DELIVERED", from: ["SENT"] },
+  Bounce: { status: "BOUNCED", from: ["SENT", "DELIVERED"] },
+  Complaint: { status: "COMPLAINED", from: ["SENT", "DELIVERED"] },
+};
+
 const MAX_RECIPIENTS = 50;
 
 function normalizeAddress(value) {
@@ -25,6 +31,18 @@ const recipients = (list) =>
         ),
       ].slice(0, MAX_RECIPIENTS)
     : [];
+
+async function trackDelivery(event, type) {
+  const update = DELIVERY_UPDATES[type];
+  const sesMessageId = event?.mail?.messageId;
+  if (!update || typeof sesMessageId !== "string") return 0;
+  if (type === "Bounce" && event.bounce?.bounceType !== "Permanent") return 0;
+  const { count } = await getPrisma().marketingDelivery.updateMany({
+    where: { sesMessageId, status: { in: update.from } },
+    data: { status: update.status },
+  });
+  return count;
+}
 
 async function setConsent(
   db,
@@ -155,15 +173,15 @@ async function unsubscribeAddress(email, source) {
 
 async function handleSesEvent(event) {
   const type = event?.eventType ?? event?.notificationType ?? "Unknown";
+  const tracked = await trackDelivery(event, type);
+  let suppressed = 0;
 
   if (type === "Bounce" && event.bounce?.bounceType === "Permanent") {
     const list = recipients(event.bounce.bouncedRecipients);
     for (const email of list)
       await suppress(email, "HARD_BOUNCE", event.bounce.bounceSubType);
-    return { type, suppressed: list.length };
-  }
-
-  if (
+    suppressed = list.length;
+  } else if (
     type === "Complaint" &&
     event.complaint?.complaintFeedbackType !== "not-spam"
   ) {
@@ -172,10 +190,10 @@ async function handleSesEvent(event) {
       await suppress(email, "COMPLAINT", event.complaint.complaintFeedbackType);
       await unsubscribeAddress(email, "COMPLAINT");
     }
-    return { type, suppressed: list.length };
+    suppressed = list.length;
   }
 
-  return { type, suppressed: 0 };
+  return { type, suppressed, tracked };
 }
 
 module.exports = {

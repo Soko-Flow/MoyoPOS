@@ -9,6 +9,7 @@ const { createOtpChallenge, verifyOtp } = require("../utils/otp");
 const { hashPassword } = require("../utils/password");
 const { recordEvent } = require("../../security/security.service");
 const config = require("../auth.config");
+const marketing = require("../../marketing/marketing.service");
 
 const EMAIL_PURPOSE = {
   EMAIL_VERIFICATION: "REGISTER",

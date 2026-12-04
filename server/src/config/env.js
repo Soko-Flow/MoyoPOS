@@ -155,6 +155,32 @@ const schema = z.object({
       )
       .optional(),
   ),
+
+  MARKETING_SMTP_HOST: optionalString,
+  MARKETING_SMTP_PORT: z.coerce.number().int().positive().default(587),
+  MARKETING_SMTP_USER: optionalString,
+  MARKETING_SMTP_PASSWORD: optionalString,
+  MARKETING_FROM_EMAIL: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().email().optional(),
+  ),
+  MARKETING_FROM_NAME: z.string().trim().min(1).default("MarketFlow"),
+  MARKETING_REPLY_TO: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().email().optional(),
+  ),
+  MARKETING_SES_CONFIGURATION_SET: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/, "Invalid configuration set name")
+      .optional(),
+  ),
+  MARKETING_SEND_RATE: z.coerce.number().int().positive().max(500).default(1),
+  MARKETING_POSTAL_ADDRESS: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().trim().min(10).max(300).optional(),
+  ),
 });
 
 const result = schema.safeParse(process.env);

@@ -96,6 +96,25 @@ enum EmailSuppressionReason {
   MANUAL
 }
 
+enum MarketingCampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  CANCELLED
+}
+
+enum MarketingDeliveryStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  BOUNCED
+  COMPLAINED
+  SKIPPED
+  FAILED
+}
+
 // =============================== MODELS ========================
 
 model User {
@@ -124,6 +143,8 @@ model User {
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   marketingConsent        MarketingConsent?
+  marketingCampaigns      MarketingCampaign[]
+  marketingDeliveries     MarketingDelivery[]
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -443,4 +464,49 @@ model EmailSuppression {
   createdAt DateTime               @default(now())
 
   @@map("email_suppressions")
+}
+
+model MarketingCampaign {
+  id              String                  @id @default(uuid())
+  name            String
+  subject         String
+  preheader       String?
+  bodyMarkdown    String
+  status          MarketingCampaignStatus @default(DRAFT)
+  scheduledAt     DateTime?
+  startedAt       DateTime?
+  audienceReadyAt DateTime?
+  sentAt          DateTime?
+  cancelledAt     DateTime?
+  createdById     String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  createdBy  User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries MarketingDelivery[]
+
+  @@index([status, scheduledAt])
+  @@index([createdById])
+  @@map("marketing_campaigns")
+}
+
+model MarketingDelivery {
+  id           String                  @id @default(uuid())
+  campaignId   String
+  userId       String?
+  emailHash    String
+  status       MarketingDeliveryStatus @default(QUEUED)
+  sesMessageId String?                 @unique
+  error        String?
+  sentAt       DateTime?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  campaign MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, userId])
+  @@index([campaignId, status])
+  @@index([userId])
+  @@map("marketing_deliveries")
 }

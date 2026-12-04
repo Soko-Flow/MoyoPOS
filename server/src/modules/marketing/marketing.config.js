@@ -20,4 +20,25 @@ module.exports = {
     if (!env.SES_SNS_TOPIC_ARN) throw notConfigured("The SES webhook");
     return env.SES_SNS_TOPIC_ARN;
   },
+
+  ensureSending() {
+    const missing = [
+      "MARKETING_SMTP_HOST",
+      "MARKETING_FROM_EMAIL",
+      "MARKETING_POSTAL_ADDRESS",
+      "PUBLIC_API_URL",
+      "MARKETING_UNSUBSCRIBE_SECRET",
+    ].filter((name) => !env[name]);
+    if (missing.length)
+      throw new AppError("Marketing email is not configured", {
+        statusCode: 503,
+        code: "MARKETING_NOT_CONFIGURED",
+        details: { missing },
+      });
+  },
+  postalAddress() {
+    if (!env.MARKETING_POSTAL_ADDRESS)
+      throw notConfigured("MARKETING_POSTAL_ADDRESS");
+    return env.MARKETING_POSTAL_ADDRESS;
+  },
 };
