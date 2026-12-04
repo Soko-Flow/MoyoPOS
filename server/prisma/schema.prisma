@@ -195,6 +195,14 @@ enum AnnouncementStatus {
   SENT
 }
 
+enum OwnershipTransferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
 // =============================== MODELS ========================
 
 model User {
@@ -633,9 +641,10 @@ model Company {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  createdBy      User?           @relation("CompanyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  members        CompanyMember[]
-  establishments Establishment[]
+  createdBy           User?           @relation("CompanyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  members             CompanyMember[]
+  secondaryCurrencies Currency[]      @default([])
+  establishments      Establishment[]
 
   @@index([createdById])
   @@index([status])
@@ -662,17 +671,28 @@ model CompanyMember {
   @@map("company_members")
 }
 
+/// How precise an establishment's coordinates are: found from the street
+/// address, or only from the city (its centre).
+enum GeoPrecision {
+  ADDRESS
+  CITY
+}
+
 model Establishment {
-  id        String       @id @default(uuid())
-  companyId String
-  name      String
-  type      BusinessType
-  city      String?
-  address   String?
-  phone     String?
-  isActive  Boolean      @default(true)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  id           String        @id @default(uuid())
+  companyId    String
+  name         String
+  type         BusinessType
+  city         String?
+  address      String?
+  phone        String?
+  /// Looked up from the address by the geocoder; null when not found.
+  latitude     Float?
+  longitude    Float?
+  geoPrecision GeoPrecision?
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
@@ -697,4 +717,22 @@ model AuditLog {
   @@index([targetType, targetId])
   @@index([actorUserId])
   @@map("audit_logs")
+}
+
+model OwnershipTransfer {
+  id                String                  @id @default(uuid())
+  companyId         String
+  fromUserId        String
+  toUserId          String
+  previousOwnerRole String?
+  status            OwnershipTransferStatus @default(PENDING)
+  expiresAt         DateTime
+  respondedAt       DateTime?
+  createdAt         DateTime                @default(now())
+
+  @@index([companyId, status])
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@index([expiresAt])
+  @@map("ownership_transfers")
 }

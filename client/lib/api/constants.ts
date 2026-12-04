@@ -60,4 +60,14 @@ export const ENDPOINTS = {
     item: (id: string) => `/notifications/${encodeURIComponent(id)}`,
     preferences: "/notifications/preferences",
   },
+  companies: {
+    list: "/companies",
+    item: (id: string) => `/companies/${encodeURIComponent(id)}`,
+    establishments: (id: string) =>
+      `/companies/${encodeURIComponent(id)}/establishments`,
+    establishment: (id: string, establishmentId: string) =>
+      `/companies/${encodeURIComponent(id)}/establishments/${encodeURIComponent(establishmentId)}`,
+    auditLogs: (id: string) =>
+      `/companies/${encodeURIComponent(id)}/audit-logs`,
+  },
 } as const;

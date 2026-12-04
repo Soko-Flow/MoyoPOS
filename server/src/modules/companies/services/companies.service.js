@@ -3,6 +3,7 @@ const { AppError, ValidationError } = require("../../../errors");
 const { timezonesFor } = require("../../../utils/countries");
 const { recordEvent } = require("../../security/security.service");
 const { diff, writeAudit } = require("../../audit/audit.service");
+const { locate } = require("./establishments.service");
 const {
   COMPANY_ROLES,
   permissionsFor,
@@ -16,6 +17,7 @@ const companySelect = {
   city: true,
   address: true,
   currency: true,
+  secondaryCurrencies: true,
   timezone: true,
   contactEmail: true,
   contactPhone: true,
@@ -31,6 +33,15 @@ const withAccess = (row, company) => ({
 });
 
 async function createCompany(userId, input, context) {
+  // Most businesses have one place: create it with the business, so the
+  // till and the plans (which count establishments) have one from the start.
+  // The address lookup runs before the transaction.
+  const coordinates = await locate({
+    address: input.address,
+    city: input.city,
+    country: input.country,
+  });
+
   const company = await getPrisma().$transaction(async (tx) => {
     const owner = await tx.role.findUnique({
       where: { key: COMPANY_ROLES.OWNER },
@@ -65,6 +76,34 @@ async function createCompany(userId, input, context) {
         actorUserId: userId,
         action: "company.created",
         targetId: created.id,
+      },
+      context,
+    );
+
+    const establishment = await tx.establishment.create({
+      data: {
+        companyId: created.id,
+        name: created.name,
+        type: created.businessType,
+        city: created.city,
+        address: created.address,
+        phone: created.contactPhone,
+        ...coordinates,
+      },
+      select: { id: true, name: true, type: true, city: true },
+    });
+    await writeAudit(
+      tx,
+      {
+        companyId: created.id,
+        actorUserId: userId,
+        action: "establishment.created",
+        targetId: establishment.id,
+        changes: diff(null, {
+          name: establishment.name,
+          type: establishment.type,
+          city: establishment.city,
+        }),
       },
       context,
     );

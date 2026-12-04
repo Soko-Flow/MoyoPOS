@@ -7,19 +7,23 @@ import {
   PlusIcon,
   SearchIcon,
   SparklesIcon,
+  Store,
   StoreIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import { businessHref } from "@/components/app/business/business-parts";
+import { useBusinesses } from "@/components/app/businesses";
 import { useMe } from "@/components/app/me";
 import { useQuickSearch } from "@/components/app/quick-search";
 import { ENTER } from "@/components/auth/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { Skeleton } from "@/components/ui/skeleton";
 import { clearSignInNotice, getSignInNotice } from "@/lib/auth-flow";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 
 export default function DesktopHome() {
   const me = useMe();
@@ -27,6 +31,9 @@ export default function DesktopHome() {
   const [notice, setNotice] = useState(getSignInNotice);
   const firstName = me?.name.trim().split(/\s+/)[0];
   const left = notice?.recoveryCodesRemaining;
+
+  const router = useRouter();
+  const { businesses } = useBusinesses();
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-8 px-6 py-12 lg:py-16">
@@ -85,17 +92,55 @@ export default function DesktopHome() {
       </button>
 
       <div className={cn("grid w-full gap-4 md:grid-cols-3", ENTER)}>
-        <HomeCard
-          art={<StoreArt />}
-          title="Set up your business"
-          description="Add your shop, restaurant or hotel with its currency, taxes and receipt details."
-          action={
-            <Button variant="outline" disabled>
-              Create business
-              <Badge variant="secondary">Soon</Badge>
-            </Button>
-          }
-        />
+        {businesses && businesses.length > 0 ? (
+          <HomeCard
+            art={<StoreArt />}
+            title={
+              businesses.length === 1
+                ? businesses[0].name
+                : `${businesses.length} businesses`
+            }
+            description={
+              businesses.length === 1
+                ? "Your business is set up. Open it to manage its details and locations."
+                : `You have access to ${businesses
+                    .slice(0, 3)
+                    .map((b) => b.name)
+                    .join(", ")}${businesses.length > 3 ? " and more" : ""}.`
+            }
+            action={
+              <Link
+                href={
+                  businesses.length === 1
+                    ? businessHref(businesses[0].id)
+                    : "/app/business/"
+                }
+                className={buttonVariants({ variant: "outline" })}
+              >
+                <Store />
+                {businesses.length === 1 ? "Open business" : "View businesses"}
+              </Link>
+            }
+          />
+        ) : (
+          <HomeCard
+            art={<StoreArt />}
+            title="Set up your business"
+            description="Add your shop, restaurant or hotel with its currency, taxes and receipt details."
+            action={
+              businesses ? (
+                <Button
+                  variant="outline"
+                  onClick={() => router.push("/app/business/new/")}
+                >
+                  <Store /> Create business
+                </Button>
+              ) : (
+                <Skeleton className="h-8 w-36" />
+              )
+            }
+          />
+        )}
         <HomeCard
           art={<ProductsArt />}
           title="Add your products"

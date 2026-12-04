@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
+import Link from "next/link";
 import { useTheme } from "next-themes";
 import { InfoIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { businessHref } from "@/components/app/business/business-parts";
 import { useMe, useSetMe } from "@/components/app/me";
 import {
   needsReauth,
@@ -29,7 +31,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
-import { authApi } from "@/lib/api";
+import { authApi, isApiError } from "@/lib/api";
 import type { ReauthMethod } from "@/lib/api";
 
 const NAME_MAX = 100;
@@ -237,22 +239,33 @@ function DeleteProfileRow({ email }: { email?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reauth, setReauth] = useState<ReauthMethod[] | null>(null);
+  // Businesses this user is the only owner of: they block the deletion.
+  const [owned, setOwned] = useState<{ id: string; name: string }[]>([]);
 
   function start() {
     setConfirm("");
     setError(null);
     setReauth(null);
+    setOwned([]);
     setOpen(true);
   }
 
   async function remove() {
     setPending(true);
     setError(null);
+    setOwned([]);
     try {
       await authApi.deleteAccount();
     } catch (err) {
       if (needsReauth(err)) setReauth(reauthMethodsFrom(err));
-      else setError(messageFor(err));
+      else {
+        setError(messageFor(err));
+        if (isApiError(err, "COMPANY_OWNER")) {
+          const details = err.details as
+            { companies?: { id: string; name: string }[] } | undefined;
+          setOwned(details?.companies ?? []);
+        }
+      }
       setPending(false);
     }
   }
@@ -314,6 +327,20 @@ function DeleteProfileRow({ email }: { email?: string }) {
                     disabled={pending}
                   />
                   {error ? <FieldError>{error}</FieldError> : null}
+                  {owned.length ? (
+                    <ul className="flex flex-col gap-1 border bg-muted/40 px-3 py-2 text-xs">
+                      {owned.map((company) => (
+                        <li key={company.id}>
+                          <Link
+                            href={businessHref(company.id)}
+                            className="underline-offset-4 hover:underline"
+                          >
+                            {company.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </Field>
               </DialogBody>
               <DialogFooter>

@@ -54,6 +54,13 @@ const AUTH_ERRORS: Record<string, string> = {
   NOT_FOUND: "That item no longer exists. Refresh and try again.",
   LAST_ADMIN:
     "You're the last system admin. Make someone else an admin first.",
+  FORBIDDEN: "You don't have permission to do that.",
+  COMPANY_NOT_FOUND: "This business doesn't exist or you're not a member.",
+  COMPANY_SUSPENDED: "This business is suspended. Contact support for help.",
+  COMPANY_OWNER:
+    "You're the only owner of a business, so your profile can't be deleted yet.",
+  ESTABLISHMENT_EXISTS: "A location with this name already exists.",
+  ESTABLISHMENT_NOT_FOUND: "That location no longer exists. Refresh the page.",
   VALIDATION_ERROR: "Some details aren't valid. Check them and try again.",
   NETWORK_ERROR:
     "Can't reach Moyo. Check your internet connection and try again.",

@@ -1,3 +1,5 @@
+import type { BusinessType, CountryCode, CurrencyCode } from "@/lib/business";
+
 export type PageMeta = {
   page: number;
   limit: number;
@@ -186,4 +188,98 @@ export type MarketingConsent = {
   subscribed: boolean;
   updatedAt: string | null;
   deliverable: boolean;
+};
+
+export type CompanyStatus = "ACTIVE" | "SUSPENDED";
+
+export type CompanySummary = {
+  id: string;
+  name: string;
+  businessType: BusinessType;
+  status: CompanyStatus;
+  role: string;
+};
+
+export type Company = {
+  id: string;
+  name: string;
+  businessType: BusinessType;
+  country: CountryCode;
+  city: string;
+  address: string | null;
+  currency: CurrencyCode;
+  secondaryCurrencies: CurrencyCode[];
+  timezone: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  status: CompanyStatus;
+  createdAt: string;
+  updatedAt: string;
+  role: string;
+  permissions: CompanyPermission[];
+};
+
+export type CompanyPermission =
+  | "company.view"
+  | "company.settings"
+  | "establishments.manage"
+  | "members.manage"
+  | "audit.view";
+
+export type CompanyUpdate = Partial<{
+  name: string;
+  businessType: BusinessType;
+  city: string;
+  address: string;
+  timezone: string;
+  contactEmail: string;
+  contactPhone: string;
+}>;
+
+export type Establishment = {
+  id: string;
+  name: string;
+  type: BusinessType;
+  city: string | null;
+  address: string | null;
+  phone: string | null;
+  /** Found from the address by the server; null when the lookup found nothing. */
+  latitude: number | null;
+  longitude: number | null;
+  /** ADDRESS: from the street address. CITY: only the city centre. */
+  geoPrecision: "ADDRESS" | "CITY" | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type EstablishmentInput = {
+  name: string;
+  type: BusinessType;
+  city?: string;
+  address?: string;
+  phone?: string;
+};
+
+/** Empty strings clear city, address and phone. */
+export type EstablishmentUpdate = Partial<{
+  name: string;
+  type: BusinessType;
+  city: string;
+  address: string;
+  phone: string;
+  isActive: boolean;
+}>;
+
+export type AuditChange = { from: unknown; to: unknown };
+
+export type AuditLogItem = {
+  id: string;
+  action: string;
+  targetType: string;
+  targetId: string | null;
+  changes: Record<string, AuditChange> | null;
+  actor: { id: string; name: string } | null;
+  ipAddress: string | null;
+  occurredAt: string;
 };

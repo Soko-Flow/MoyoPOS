@@ -18,7 +18,7 @@ async function writeAudit(
   context = {},
 ) {
   const targetType = ACTIONS[action];
-  if (!targetType) throw new Error(`Unknow audit action: ${action}`);
+  if (!targetType) throw new Error(`Unknown audit action: ${action}`);
 
   await tx.auditLog.create({
     data: {
@@ -38,7 +38,7 @@ async function writeAudit(
 async function listAuditLogs(companyId, { page, limit }) {
   const prisma = getPrisma();
   const where = { companyId };
-  const [rows, total] = prisma.$transaction([
+  const [rows, total] = await prisma.$transaction([
     prisma.auditLog.findMany({
       where,
       orderBy: [{ occurredAt: "desc" }, { id: "desc" }],

@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRightIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import {
+  ChevronRightIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  StoreIcon,
+} from "lucide-react";
 import { Logo } from "@/components/global/logo";
 import {
   Collapsible,
@@ -19,6 +25,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -26,6 +33,7 @@ import {
   SidebarMenuSubItem,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { useBusinesses } from "./businesses";
 import { useQuickSearch } from "./quick-search";
 
 const SETTINGS = [
@@ -40,6 +48,7 @@ export function AppSidebar() {
   const pathname = clean(usePathname());
   const openSearch = useQuickSearch();
   const inSettings = pathname.startsWith("/app/settings");
+  const { businesses } = useBusinesses();
 
   return (
     <Sidebar>
@@ -66,6 +75,38 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Business</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={
+                    pathname.startsWith("/app/business") &&
+                    pathname !== "/app/business/new"
+                  }
+                  render={<Link href="/app/business/" />}
+                >
+                  <StoreIcon />
+                  <span>Businesses</span>
+                </SidebarMenuButton>
+                {businesses && businesses.length > 0 ? (
+                  <SidebarMenuBadge>{businesses.length}</SidebarMenuBadge>
+                ) : null}
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={pathname === "/app/business/new"}
+                  render={<Link href="/app/business/new/" />}
+                >
+                  <PlusIcon />
+                  <span>New business</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
         <SidebarGroup>
           <SidebarGroupLabel>Manage account</SidebarGroupLabel>
           <SidebarGroupContent>

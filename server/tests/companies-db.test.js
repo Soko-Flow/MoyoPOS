@@ -14,6 +14,16 @@ const assert = require("node:assert/strict");
 const queues = require("../src/queues");
 mock.method(queues, "enqueue", () => Promise.resolve({ id: "1" }));
 
+// The address lookup is a third-party service: answer from here instead.
+const geocoder = require("../src/lib/geocoder");
+const geocode = mock.method(geocoder, "geocode", ({ address }) =>
+  Promise.resolve(
+    address
+      ? { latitude: -1.6792, longitude: 29.2228, precision: "ADDRESS" }
+      : { latitude: -1.6585, longitude: 29.2205, precision: "CITY" },
+  ),
+);
+
 const request = require("supertest");
 const app = require("../app");
 const { getPrisma, disconnectPrisma } = require("../src/lib/database");
@@ -144,6 +154,21 @@ describe("companies against a real database", { skip: !hasDb }, () => {
       where: { event: "company_created", targetId: companyId },
     });
     assert.equal(event.userId, ids.owner);
+
+    // The business starts with one location: the same place.
+    const [first] = await getPrisma().establishment.findMany({
+      where: { companyId },
+    });
+    assert.equal(first.name, "Hôtel Kivu");
+    assert.equal(first.type, "HOTEL");
+    assert.equal(first.city, "Goma");
+    assert.equal(first.geoPrecision, "CITY");
+    assert.equal(first.latitude, -1.6585);
+    assert.deepEqual(geocode.mock.calls.at(-1).arguments[0], {
+      address: undefined,
+      city: "Goma",
+      country: "CD",
+    });
   });
 
   it("lists the user's companies", async () => {
@@ -260,12 +285,26 @@ describe("companies against a real database", { skip: !hasDb }, () => {
     assert.equal(closed.status, 200);
     assert.equal(closed.body.data.isActive, false);
 
+    // A new address is looked up again; other changes keep the position.
+    const calls = geocode.mock.callCount();
+    const moved = await as("owner", "patch", `${base}/${establishmentId}`).send(
+      { address: "Avenue du Lac 12" },
+    );
+    assert.equal(moved.body.data.geoPrecision, "ADDRESS");
+    assert.equal(moved.body.data.longitude, 29.2228);
+    assert.equal(geocode.mock.callCount(), calls + 1);
+    await as("owner", "patch", `${base}/${establishmentId}`).send({
+      name: "Restaurant du Lac",
+    });
+    assert.equal(geocode.mock.callCount(), calls + 1);
+
+    // The first location (created with the business) and the two added.
     const all = await as("owner", "get", base);
-    assert.equal(all.body.data.length, 2);
+    assert.equal(all.body.data.length, 3);
     const open = await as("owner", "get", `${base}?active=true`);
     assert.deepEqual(
       open.body.data.map((e) => e.name),
-      ["Bar Panorama"],
+      ["Bar Panorama", "Hôtel Kivu"],
     );
 
     const one = await as("owner", "get", `${base}/${establishmentId}`);

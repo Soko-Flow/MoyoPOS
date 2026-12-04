@@ -55,6 +55,7 @@ exports.create = z.object({
       city: text(100),
       address: optionalText(255),
       currency,
+      secondaryCurrencies: z.array(currency).max(3).default([]),
       timezone,
       contactEmail: emptyToUndefined(email.optional()),
       contactPhone: emptyToUndefined(phone.optional()),
@@ -69,6 +70,23 @@ exports.create = z.object({
           message: `Use one of: ${currencies.join(", ")}`,
         });
       }
+
+      const extra = body.secondaryCurrencies;
+      if (
+        extra.includes(body.currency) ||
+        new Set(extra).size !== extra.length ||
+        extra.some((c) => !currencies.includes(c))
+      ) {
+        const others = currencies.filter((c) => c !== body.currency);
+        ctx.addIssue({
+          code: "custom",
+          path: ["secondaryCurrencies"],
+          message: others.length
+            ? `Use other currencies from: ${others.join(", ")}`
+            : "This country has no other currency to accept",
+        });
+      }
+
       const timezones = timezonesFor(body.country);
       if (!timezones.includes(body.timezone)) {
         ctx.addIssue({

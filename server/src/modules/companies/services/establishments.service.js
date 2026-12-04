@@ -1,4 +1,5 @@
 const { getPrisma } = require("../../../lib/database");
+const geocoder = require("../../../lib/geocoder");
 const { AppError } = require("../../../errors");
 const { isUniqueViolation } = require("../../../lib/prismaErrors");
 const { diff, writeAudit } = require("../../audit/audit.service");
@@ -10,6 +11,9 @@ const establishmentSelect = {
   city: true,
   address: true,
   phone: true,
+  latitude: true,
+  longitude: true,
+  geoPrecision: true,
   isActive: true,
   createdAt: true,
   updatedAt: true,
@@ -26,6 +30,16 @@ const nameTaken = () =>
     statusCode: 409,
     code: "ESTABLISHMENT_EXISTS",
   });
+
+/** Coordinates for an address, as establishment columns (null when not found). */
+async function locate({ address, city, country }) {
+  const found = await geocoder.geocode({ address, city, country });
+  return {
+    latitude: found?.latitude ?? null,
+    longitude: found?.longitude ?? null,
+    geoPrecision: found?.precision ?? null,
+  };
+}
 
 async function listEstablishments(companyId, { active }) {
   return await getPrisma().establishment.findMany({
@@ -51,14 +65,22 @@ async function getEstablishment(companyId, establishmentId) {
 
 async function createEstablishment(companyId, userId, input, context) {
   const prisma = getPrisma();
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { city: true, country: true },
+  });
+  const city = input.city ?? company.city;
+  // The lookup runs before the transaction, so no transaction waits on it.
+  const coordinates = await locate({
+    address: input.address,
+    city,
+    country: company.country,
+  });
+
   try {
     return await prisma.$transaction(async (tx) => {
-      const company = await tx.company.findUnique({
-        where: { id: companyId },
-        select: { city: true },
-      });
       const created = await tx.establishment.create({
-        data: { ...input, city: input.city ?? company.city, companyId },
+        data: { ...input, city, ...coordinates, companyId },
         select: establishmentSelect,
       });
       await writeAudit(
@@ -92,8 +114,33 @@ async function updateEstablishment(
   context,
 ) {
   const prisma = getPrisma();
+
+  // Look the address up again only when the city or the address changes.
+  let coordinates = {};
+  if (input.city !== undefined || input.address !== undefined) {
+    const current = await prisma.establishment.findFirst({
+      where: { id: establishmentId, companyId },
+      select: {
+        city: true,
+        address: true,
+        company: { select: { country: true } },
+      },
+    });
+    if (!current) throw notFound();
+    const city = input.city !== undefined ? input.city : current.city;
+    const address =
+      input.address !== undefined ? input.address : current.address;
+    if (city !== current.city || address !== current.address) {
+      coordinates = await locate({
+        address,
+        city,
+        country: current.company.country,
+      });
+    }
+  }
+
   try {
-    await prisma.$transaction(async (tx) => {
+    return await prisma.$transaction(async (tx) => {
       const before = await tx.establishment.findFirst({
         where: { id: establishmentId, companyId },
         select: establishmentSelect,
@@ -102,7 +149,7 @@ async function updateEstablishment(
 
       const after = await tx.establishment.update({
         where: { id: establishmentId },
-        data: input,
+        data: { ...input, ...coordinates },
         select: establishmentSelect,
       });
 
@@ -130,6 +177,8 @@ async function updateEstablishment(
 }
 
 module.exports = {
+  establishmentSelect,
+  locate,
   listEstablishments,
   getEstablishment,
   createEstablishment,
