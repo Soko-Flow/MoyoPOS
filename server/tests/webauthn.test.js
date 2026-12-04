@@ -19,7 +19,7 @@ describe("webauthn wrapper", () => {
   it("builds discoverable registration options", async () => {
     const webauthnUserId = randomBytes(32).toString("base64url");
     const options = await webauthn.registrationOptions({
-      email: "a@test.sokoflows.com",
+      email: "a@test.moyopos.com",
       name: "Test User",
       webauthnUserId,
       exclude: [{ credentialId: "AAAA", transports: ["internal"] }],
@@ -27,7 +27,7 @@ describe("webauthn wrapper", () => {
 
     assert.equal(options.rp.id, "localhost");
     assert.equal(options.user.id, webauthnUserId);
-    assert.equal(options.user.name, "a@test.sokoflows.com");
+    assert.equal(options.user.name, "a@test.moyopos.com");
     assert.equal(options.authenticatorSelection.residentKey, "required");
     assert.equal(options.authenticatorSelection.userVerification, "required");
     assert.deepEqual(

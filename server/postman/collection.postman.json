@@ -1,10 +1,15 @@
 {
   "info": {
-    "name": "SokoFlow API",
-    "description": "Requests for the SokoFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\n\n`deviceId` is generated on the first Verify Email or Login and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+    "name": "Moyo API",
+    "description": "Requests for the Moyo server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\n\n`deviceId` is generated on the first Verify Email or Login and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [{ "key": "baseUrl", "value": "http://localhost:4000" }],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    }
+  ],
   "item": [
     {
       "name": "System",
@@ -111,13 +116,23 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-Turnstile-Token", "value": "{{turnstileToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"{{registerName}}\",\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"name\": \"{{registerName}}\",\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\",\n  \"marketingOptIn\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/register",
@@ -143,13 +158,23 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-Turnstile-Token", "value": "{{turnstileToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{registerEmail}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/resend-code",
@@ -193,11 +218,20 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"code\": \"{{verificationCode}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/verify-email",
@@ -252,11 +286,20 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/login",
@@ -283,11 +326,20 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\",\n  \"device\": {\n    \"id\": \"{{$guid}}\",\n    \"name\": \"Postman second device\",\n    \"platform\": \"linux\",\n    \"appVersion\": \"postman\"\n  }\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/login",
@@ -319,11 +371,20 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/refresh",
@@ -351,11 +412,20 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/logout",
@@ -381,13 +451,23 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "X-Turnstile-Token", "value": "{{turnstileToken}}" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{registerEmail}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/forgot-password",
@@ -416,11 +496,20 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"code\": \"{{resetCode}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/reset-password",
@@ -434,7 +523,7 @@
     },
     {
       "name": "Auth – Google",
-      "description": "Requests for the SokoFlow server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\nGoogle: Google – Start → sign in in a browser → paste the redirect URL into `googleCode` → Google Sign-In. Creates the account on first use, or links it to an existing account with the same email.\n\n`deviceId` is generated on the first Verify Email, Login or Google Sign-In and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+      "description": "Requests for the Moyo server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\nGoogle: Google – Start → sign in in a browser → paste the redirect URL into `googleCode` → Google Sign-In. Creates the account on first use, or links it to an existing account with the same email.\n\n`deviceId` is generated on the first Verify Email, Login or Google Sign-In and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
       "item": [
         {
           "name": "Google – Start",
@@ -576,7 +665,11 @@
       "auth": {
         "type": "bearer",
         "bearer": [
-          { "key": "token", "value": "{{accessToken}}", "type": "string" }
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
         ]
       },
       "item": [
@@ -704,11 +797,20 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"currentPassword\": \"{{registerPassword}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/change-password",
@@ -761,6 +863,142 @@
             "description": "Deletes your account for good: profile, sessions, devices, passkeys, 2FA and Google links. Needs recent auth (403 `REAUTH_REQUIRED`: run a **Re-auth** request first) and `{ \"confirm\": \"DELETE\" }`. Emails a confirmation. A last system admin gets 409 `LAST_ADMIN`."
           },
           "response": []
+        },
+        {
+          "name": "Linked Accounts – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/linked-accounts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "linked-accounts"]
+            },
+            "description": "Google accounts linked to the signed-in user."
+          },
+          "response": []
+        },
+        {
+          "name": "Linked Accounts – Link Google",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let raw = (pm.environment.get('googleCode') || '').trim();",
+                  "if (!raw) throw new Error('Run Google – Start, then paste the redirect URL (or the code) into googleCode');",
+                  "const match = raw.match(/[?&]code=([^&#]+)/);",
+                  "if (match) raw = match[1];",
+                  "pm.variables.set('googleCodeValue', decodeURIComponent(raw));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('googleCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{googleCodeValue}}\",\n  \"codeVerifier\": \"{{googleCodeVerifier}}\",\n  \"redirectUri\": \"{{googleRedirectUri}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/linked-accounts/google",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "linked-accounts", "google"]
+            },
+            "description": "Needs recent auth. Run **Google – Start** first, sign in with the Google account to link and paste the redirect URL into `googleCode`. Records `authn_oauth_linked`."
+          },
+          "response": []
+        },
+        {
+          "name": "Linked Accounts – Unlink Google",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/linked-accounts/GOOGLE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "linked-accounts", "GOOGLE"]
+            },
+            "description": "Needs recent auth. Refused when Google is the only way to sign in. Records `authn_oauth_unlinked`."
+          },
+          "response": []
         }
       ]
     },
@@ -799,7 +1037,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
@@ -852,15 +1094,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"challengeId\": \"{{passkeyChallengeId}}\",\n  \"response\": {{passkeyResponseJson}},\n  \"name\": \"{{passkeyName}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/passkeys/register/verify",
@@ -899,7 +1154,9 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
             "header": [],
             "url": {
@@ -953,13 +1210,24 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"challengeId\": \"{{passkeyChallengeId}}\",\n  \"response\": {{passkeyResponseJson}},\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/passkeys/login/verify",
@@ -990,7 +1258,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "GET",
@@ -1022,7 +1294,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "DELETE",
@@ -1087,7 +1363,9 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [],
             "url": {
@@ -1119,7 +1397,9 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [],
             "url": {
@@ -1151,13 +1431,24 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"mfaToken\": \"{{mfaToken}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/mfa/challenge/email",
@@ -1207,13 +1498,24 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"mfaToken\": \"{{mfaToken}}\",\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/mfa/challenge/verify",
@@ -1242,7 +1544,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "GET",
@@ -1279,7 +1585,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
@@ -1320,15 +1630,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"code\": \"{{mfaCode}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/mfa/authenticator/enable",
@@ -1362,7 +1685,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
@@ -1403,15 +1730,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"code\": \"{{mfaCode}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/mfa/email/enable",
@@ -1445,15 +1785,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/mfa/authenticator/disable",
@@ -1486,15 +1839,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/mfa/email/disable",
@@ -1529,15 +1895,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/mfa/recovery-codes",
@@ -1572,7 +1951,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "GET",
@@ -1605,15 +1988,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"method\": \"PASSWORD\",\n  \"password\": \"{{registerPassword}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/reauth",
@@ -1643,7 +2039,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
@@ -1677,15 +2077,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/reauth",
@@ -1727,7 +2140,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
@@ -1775,15 +2192,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"method\": \"PASSKEY\",\n  \"challengeId\": \"{{passkeyChallengeId}}\",\n  \"response\": {{passkeyResponseJson}}\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/reauth",
@@ -1814,7 +2244,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "GET",
@@ -1824,8 +2258,14 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "v1", "auth", "activity"],
               "query": [
-                { "key": "page", "value": "1" },
-                { "key": "limit", "value": "20" }
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
               ]
             },
             "description": "Paginated (`page`, `limit` ≤ 100). Each item: `{ id, event, level, outcome, occurredAt, ipAddress, location, current, details }`. `current` marks events from this session. The client turns `event` names into text."
@@ -1836,7 +2276,7 @@
     },
     {
       "name": "Security – Approvals",
-      "description": "Transaction authorization for critical actions (payouts, large refunds, role changes). Nothing creates approvals yet: a business endpoint (for example a payout) will call `approvalService.requestApproval` and return the approval. Put its `id` in `approvalId`.\n\nOnly a passkey or an authenticator app can approve. An approval is bound to the user, the session and the exact payload, expires after `AUTH_APPROVAL_TTL_SECONDS` (5 minutes) and works once.",
+      "description": "Transaction authorization for critical actions (payouts, large refunds, role changes). Created today by the admin role change, 2FA reset, user delete and campaign send. They answer 202 `{ approvalRequired, approval }` and save `approval.id` in `approvalId`; approve it here, then send the original request again. Business endpoints (for example payouts) will use the same flow.\n\nOnly a passkey or an authenticator app can approve. An approval is bound to the user, the session and the exact payload, expires after `AUTH_APPROVAL_TTL_SECONDS` (5 minutes) and works once.",
       "item": [
         {
           "name": "Approval – Get",
@@ -1856,7 +2296,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "GET",
@@ -1889,15 +2333,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"method\": \"AUTHENTICATOR_APP\",\n  \"code\": \"{{mfaCode}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/approvals/{{approvalId}}/approve",
@@ -1946,7 +2403,11 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
@@ -2001,15 +2462,28 @@
             "auth": {
               "type": "bearer",
               "bearer": [
-                { "key": "token", "value": "{{accessToken}}", "type": "string" }
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
               ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"method\": \"PASSKEY\",\n  \"response\": {{passkeyResponseJson}}\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/approvals/{{approvalId}}/approve",
@@ -2684,6 +3158,1088 @@
               "path": ["api", "v1", "admin", "security-events", "verify"]
             },
             "description": "Recomputes every event's hash and checks the chain: `{ valid, total, broken, firstBrokenSeq, head: { seq, hash }, checkedAt }`. Keep `head.hash` somewhere outside the database to detect a rewritten log. The daily maintenance job runs the same check."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – List Campaigns",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, meta } = pm.response.json();",
+                  "console.log(meta);",
+                  "console.table(data.map((c) => ({ id: c.id, name: c.name, status: c.status, scheduledAt: c.scheduledAt })));",
+                  "if (data[0] && !pm.environment.get('campaignId')) pm.environment.set('campaignId', data[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns?page=1&limit=20&sort=-createdAt",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "sort",
+                  "value": "-createdAt"
+                }
+              ]
+            },
+            "description": "`?page&limit&search&status&sort` (`createdAt`, `name`, `scheduledAt`). No body in the list."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Create Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const res = pm.response.json();",
+                  "if (res.data?.id) pm.environment.set('campaignId', res.data.id);",
+                  "console.log(res.data ?? res.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman campaign\",\n  \"subject\": \"News from Moyo\",\n  \"preheader\": \"What changed this month\",\n  \"bodyMarkdown\": \"# Hello\\n\\nSomething **new** is here.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns"]
+            },
+            "description": "Recent auth. Creates a `DRAFT` and saves `campaignId`. `bodyMarkdown` up to 50 000 characters."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Get Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns", "{{campaignId}}"]
+            },
+            "description": "Plus `bodyMarkdown`, `audienceSize` (draft or scheduled) or delivery `stats` (once sending)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Update Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Fresh news from Moyo\",\n  \"preheader\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns", "{{campaignId}}"]
+            },
+            "description": "Recent auth. Drafts only (409 otherwise). Any of `name`, `subject`, `preheader` (null clears it), `bodyMarkdown`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Preview Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data } = pm.response.json();",
+                  "const token = data?.text?.match(/unsubscribe\\/([^\\s]+)/)?.[1];",
+                  "if (token) pm.environment.set('unsubscribeToken', token);",
+                  "console.log({ subject: data?.subject, unsubscribeTokenSaved: Boolean(token) });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/preview",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "preview"
+              ]
+            },
+            "description": "`{ subject, html, text }` rendered with your own unsubscribe link (saved in `unsubscribeToken`). 503 `MARKETING_NOT_CONFIGURED` without `PUBLIC_API_URL`, `MARKETING_UNSUBSCRIBE_SECRET` or `MARKETING_POSTAL_ADDRESS`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Send Test Email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/test",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "test"
+              ]
+            },
+            "description": "Recent auth. Sends the campaign to your own address with `[Test] ` before the subject. Needs the marketing SMTP settings."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Send Campaign",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = {};",
+                  "const scheduledAt = pm.environment.get('campaignScheduledAt');",
+                  "if (scheduledAt) body.scheduledAt = scheduledAt;",
+                  "const approvalId = pm.environment.get('approvalId');",
+                  "if (approvalId) body.approvalId = approvalId;",
+                  "pm.request.body.raw = JSON.stringify(body, null, 2);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (pm.response.code === 202) {",
+                  "  pm.environment.set('approvalId', res.data.approval.id);",
+                  "  console.log('Approve it (Approval – Approve), then send this again.', res.data.approval);",
+                  "} else {",
+                  "  pm.environment.unset('approvalId');",
+                  "  console.log(res.data ?? res.error);",
+                  "}",
+                  "pm.test('200 or 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/send",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "send"
+              ]
+            },
+            "description": "Recent auth + approval. Sends now, or at `campaignScheduledAt` (ISO 8601 with offset, in the future) when that variable is set. The approval covers the campaign as it is now: editing it afterwards makes the approval fail (403 `APPROVAL_REQUIRED`). Records `admin_campaign_sent`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Unschedule Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/unschedule",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "unschedule"
+              ]
+            },
+            "description": "Recent auth. A scheduled campaign goes back to `DRAFT`. 409 otherwise."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Cancel Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "cancel"
+              ]
+            },
+            "description": "Recent auth. Stops a draft, scheduled or sending campaign; emails not sent yet are skipped. Records `admin_campaign_cancelled`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Delete Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.environment.unset('campaignId');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns", "{{campaignId}}"]
+            },
+            "description": "Recent auth. Drafts only (409 otherwise)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – List Announcements",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/announcements?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "announcements"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Create Announcement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const res = pm.response.json();",
+                  "if (res.data?.id) pm.environment.set('announcementId', res.data.id);",
+                  "console.log(res.data ?? res.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Maintenance tonight\",\n  \"body\": \"Moyo will be down for 10 minutes at 22:00.\",\n  \"link\": \"/app/notifications/\",\n  \"audience\": \"SELF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/announcements",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "announcements"]
+            },
+            "description": "Recent auth. Queues an in-app `SYSTEM` notification (`system.announcement`) for every active user (`ALL`) or only you (`SELF`, to try it). `link` must start with `/app/`. Needs Redis and the worker (`npm run worker`). Records `admin_announcement_sent`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "description": "In-app notifications for the signed-in user. **Notifications – List** saves the first id in `notificationId`. The stream is Server-Sent Events: open **Notifications – Stream** in Postman and keep it open to see `ready`, `notification`, `read` and `removed` events (it ends when the access token expires).\n\nMarketing consent lives here too (`/notifications/marketing`).",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Notifications – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, meta } = pm.response.json();",
+                  "console.log(meta);",
+                  "console.table(data.map((n) => ({ id: n.id, type: n.type, title: n.title, readAt: n.readAt })));",
+                  "if (data[0]) pm.environment.set('notificationId', data[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "`?page&limit&unread=true|false&category=SECURITY|SYSTEM`, newest first."
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Unread Count",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/unread-count",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "unread-count"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Mark Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/{{notificationId}}/read",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "{{notificationId}}",
+                "read"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Mark All Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/read-all",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "read-all"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Delete",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/{{notificationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "{{notificationId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Get Preferences",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/preferences",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "preferences"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Set Preferences",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preferences\": [\n    {\n      \"category\": \"SYSTEM\",\n      \"channel\": \"DESKTOP\",\n      \"enabled\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/preferences",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "preferences"]
+            },
+            "description": "Locked channels (`IN_APP`, and `EMAIL` for `SECURITY`) can't be turned off: 400 `NOTIFICATION_CHANNEL_REQUIRED`; a channel the category doesn't have: 400 `NOTIFICATION_CHANNEL_UNAVAILABLE`."
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Stream",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/stream",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "stream"]
+            },
+            "description": "Server-Sent Events. Add a `Last-Event-ID` header with a notification `seq` to replay up to 100 missed notifications."
+          },
+          "response": []
+        },
+        {
+          "name": "Marketing – Get Consent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/marketing",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "marketing"]
+            },
+            "description": "`{ subscribed, updatedAt, deliverable }`."
+          },
+          "response": []
+        },
+        {
+          "name": "Marketing – Set Consent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subscribed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/marketing",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "marketing"]
+            },
+            "description": "Opt in or out of marketing email. Every change is stored with the exact wording in `marketing_consent_events`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Email – Unsubscribe",
+      "description": "Public unsubscribe links from marketing email (no sign-in). `unsubscribeToken` is `<userId>.<hmac>`; **Admin – Preview Campaign** saves the admin's own token. The SES webhook (`POST /api/v1/webhooks/ses`) needs SNS-signed messages, so test it with the database tests, not Postman.",
+      "item": [
+        {
+          "name": "Unsubscribe – Page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/email/unsubscribe/{{unsubscribeToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "email",
+                "unsubscribe",
+                "{{unsubscribeToken}}"
+              ]
+            },
+            "description": "Shows the confirmation page only; a GET never unsubscribes."
+          },
+          "response": []
+        },
+        {
+          "name": "Unsubscribe – One-Click",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "List-Unsubscribe",
+                  "value": "One-Click",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/email/unsubscribe/{{unsubscribeToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "email",
+                "unsubscribe",
+                "{{unsubscribeToken}}"
+              ]
+            },
+            "description": "What a mail app sends for RFC 8058 one-click unsubscribe. Answers 200 HTML."
           },
           "response": []
         }

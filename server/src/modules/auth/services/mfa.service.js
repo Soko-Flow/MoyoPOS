@@ -23,6 +23,7 @@ const {
 } = require("../utils/recoveryCodes");
 const { recordEvent } = require("../../security/security.service");
 const config = require("../auth.config");
+const notifications = require("../../notifications/notification.service");
 
 const APP = "AUTHENTICATOR_APP";
 const EMAIL = "EMAIL_OTP";
@@ -110,6 +111,10 @@ async function notify(userId, action, { ip }, remaining = null) {
     logger.error({ err, userId, action }, "Could not queue mfa-changed email");
     Sentry.captureException(err);
   }
+  await notifications.notify("security.mfa_changed", {
+    userId,
+    data: { action, remaining },
+  });
 }
 
 async function sendEmailCode(user) {

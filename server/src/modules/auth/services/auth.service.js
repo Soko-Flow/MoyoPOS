@@ -9,6 +9,7 @@ const { createOtpChallenge, verifyOtp } = require("../utils/otp");
 const { hashPassword } = require("../utils/password");
 const { recordEvent } = require("../../security/security.service");
 const config = require("../auth.config");
+const marketing = require("../../marketing/marketing.service");
 
 const EMAIL_PURPOSE = {
   EMAIL_VERIFICATION: "REGISTER",
@@ -123,7 +124,10 @@ async function consumeChallenge(tx, challengeId, now) {
   if (consumed.count === 0) throw invalidCode();
 }
 
-async function createAccount({ name, email, password }, context = {}) {
+async function createAccount(
+  { name, email, password, marketingOptIn = false },
+  context = {},
+) {
   const prisma = getPrisma();
 
   const passwordHash = await hashPassword(password);
@@ -147,6 +151,17 @@ async function createAccount({ name, email, password }, context = {}) {
             data: { name, email, passwordHash, status: "PENDING_EMAIL" },
             select: { id: true },
           });
+
+      await marketing.setConsent(
+        tx,
+        {
+          userId: user.id,
+          email,
+          subscribed: marketingOptIn,
+          source: "SIGNUP",
+        },
+        context,
+      );
 
       const challenge = await issueChallenge(tx, user.id, "EMAIL_VERIFICATION");
       return { userId: user.id, created: !existing, code: challenge?.code };

@@ -58,6 +58,63 @@ enum SecurityEventOutcome {
   FAILURE
 }
 
+enum NotificationCategory {
+  SECURITY
+  ACCOUNT
+  SYSTEM
+  BUSINESS
+}
+
+enum NotificationChannel {
+  IN_APP
+  DESKTOP
+  EMAIL
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum MarketingStatus {
+  SUBSCRIBED
+  UNSUBSCRIBED
+}
+
+enum MarketingConsentSource {
+  SIGNUP
+  SETTINGS
+  UNSUBSCRIBE_LINK
+  COMPLAINT
+  ADMIN
+}
+
+enum EmailSuppressionReason {
+  HARD_BOUNCE
+  COMPLAINT
+  MANUAL
+}
+
+enum MarketingCampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  CANCELLED
+}
+
+enum MarketingDeliveryStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  BOUNCED
+  COMPLAINED
+  SKIPPED
+  FAILED
+}
+
 // =============================== MODELS ========================
 
 model User {
@@ -72,17 +129,23 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  role               Role?               @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  oauthAccounts      OAuthAccount[]
-  mfaMethods         UserMfaMethod[]
-  emailChallenges    EmailChallenge[]
-  sessions           AuthSession[]
-  passkeys           Passkey[]
-  recoveryCodes      RecoveryCode[]
-  devices            UserDevice[]
-  webauthnChallenges WebAuthnChallenge[]
-  mfaLogins          MfaLogin[]
-  actionApprovals    ActionApproval[]
+  role                    Role?                    @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  oauthAccounts           OAuthAccount[]
+  mfaMethods              UserMfaMethod[]
+  emailChallenges         EmailChallenge[]
+  sessions                AuthSession[]
+  passkeys                Passkey[]
+  recoveryCodes           RecoveryCode[]
+  devices                 UserDevice[]
+  webauthnChallenges      WebAuthnChallenge[]
+  mfaLogins               MfaLogin[]
+  actionApprovals         ActionApproval[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  marketingConsent        MarketingConsent?
+  marketingCampaigns      MarketingCampaign[]
+  marketingDeliveries     MarketingDelivery[]
+  announcements           Announcement[]
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -329,4 +392,152 @@ model ActionApproval {
   @@index([userId])
   @@index([expiresAt])
   @@map("action_approvals")
+}
+
+model Notification {
+  id        String               @id @default(uuid())
+  seq       BigInt               @unique @default(autoincrement())
+  userId    String
+  type      String
+  category  NotificationCategory
+  priority  NotificationPriority @default(NORMAL)
+  title     String
+  body      String
+  link      String?
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime             @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, seq])
+  @@index([userId, readAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId    String
+  category  NotificationCategory
+  channel   NotificationChannel
+  enabled   Boolean
+  updatedAt DateTime             @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, category, channel])
+  @@map("notification_preferences")
+}
+
+model MarketingConsent {
+  userId    String                 @id
+  status    MarketingStatus
+  source    MarketingConsentSource
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("marketing_consents")
+}
+
+model MarketingConsentEvent {
+  id         String                 @id @default(uuid())
+  userId     String
+  emailHash  String
+  status     MarketingStatus
+  source     MarketingConsentSource
+  wording    String?
+  ipAddress  String?
+  userAgent  String?
+  occurredAt DateTime               @default(now())
+
+  @@index([userId, occurredAt])
+  @@index([emailHash])
+  @@map("marketing_consent_events")
+}
+
+model EmailSuppression {
+  emailHash String                 @id
+  reason    EmailSuppressionReason
+  detail    String?
+  createdAt DateTime               @default(now())
+
+  @@map("email_suppressions")
+}
+
+model MarketingCampaign {
+  id              String                  @id @default(uuid())
+  name            String
+  subject         String
+  preheader       String?
+  bodyMarkdown    String
+  status          MarketingCampaignStatus @default(DRAFT)
+  scheduledAt     DateTime?
+  startedAt       DateTime?
+  audienceReadyAt DateTime?
+  sentAt          DateTime?
+  cancelledAt     DateTime?
+  createdById     String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  createdBy  User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries MarketingDelivery[]
+
+  @@index([status, scheduledAt])
+  @@index([createdById])
+  @@map("marketing_campaigns")
+}
+
+model MarketingDelivery {
+  id           String                  @id @default(uuid())
+  campaignId   String
+  userId       String?
+  emailHash    String
+  status       MarketingDeliveryStatus @default(QUEUED)
+  sesMessageId String?                 @unique
+  error        String?
+  sentAt       DateTime?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  campaign MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, userId])
+  @@index([campaignId, status])
+  @@index([userId])
+  @@map("marketing_deliveries")
+}
+
+enum AnnouncementAudience {
+  ALL
+  SELF
+}
+
+enum AnnouncementStatus {
+  SENDING
+  SENT
+}
+
+model Announcement {
+  id          String               @id @default(uuid())
+  title       String
+  body        String
+  link        String?
+  audience    AnnouncementAudience
+  status      AnnouncementStatus   @default(SENDING)
+  cursor      String?
+  recipients  Int                  @default(0)
+  createdById String?
+  createdAt   DateTime             @default(now())
+  completedAt DateTime?
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("announcements")
 }

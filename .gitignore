@@ -4,3 +4,4 @@ generated*
 build*
 *.mmdb
 .claude/settings.local.json
+/dist-electron/

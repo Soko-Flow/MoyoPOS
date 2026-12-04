@@ -63,4 +63,28 @@ async function deleteAccount(
   return { deleted: true };
 }
 
-module.exports = { deleteAccount };
+/** Updates the signed-in user's own profile; returns the same shape as GET /me. */
+async function updateProfile(userId, { name }) {
+  const prisma = getPrisma();
+  const found = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true },
+  });
+  if (!found) throw new NotFoundError("User not found");
+
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: { name },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      emailVerifiedAt: true,
+      createdAt: true,
+    },
+  });
+  logger.info({ userId }, "Profile updated");
+  return user;
+}
+
+module.exports = { deleteAccount, updateProfile };

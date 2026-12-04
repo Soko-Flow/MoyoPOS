@@ -9,8 +9,8 @@ const variablesSchema = z.object({
 });
 
 const copy = {
-  self: "Your SokoFlow account was deleted at your request.",
-  admin: "Your SokoFlow account was deleted by a SokoFlow administrator.",
+  self: "Your Moyo account was deleted at your request.",
+  admin: "Your Moyo account was deleted by a Moyo administrator.",
 };
 
 const support = LINKS.find((link) => link.label === "Contact support");
@@ -26,7 +26,7 @@ function renderAccountDeletedEmail(payload) {
     "Your profile, sign-in methods and devices were removed. This can't be undone.";
 
   return {
-    subject: "Your SokoFlow account was deleted",
+    subject: "Your Moyo account was deleted",
     text: [
       `Hello ${v.name},`,
       "",

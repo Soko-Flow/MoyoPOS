@@ -31,9 +31,9 @@ const { ROLES } = require("../src/modules/admin/admin.roles");
 const PASSWORD = "Integration-Pass-01";
 const run = randomUUID().slice(0, 8);
 const emails = {
-  admin: `admin-${run}@test.sokoflows.com`,
-  target: `target-${run}@test.sokoflows.com`,
-  self: `self-${run}@test.sokoflows.com`,
+  admin: `admin-${run}@test.moyopos.com`,
+  target: `target-${run}@test.moyopos.com`,
+  self: `self-${run}@test.moyopos.com`,
 };
 const ids = {};
 const sessions = {};

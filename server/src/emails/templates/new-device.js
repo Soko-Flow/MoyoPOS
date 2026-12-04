@@ -34,11 +34,11 @@ function renderNewDeviceEmail(payload) {
     .join("");
 
   return {
-    subject: "New sign-in to your SokoFlow account",
+    subject: "New sign-in to your Moyo account",
     text: [
       `Hello ${v.name},`,
       "",
-      "Your SokoFlow account was just signed in on a new device:",
+      "Your Moyo account was just signed in on a new device:",
       "",
       ...rows.map(([label, value]) => `${label}: ${value}`),
       "",
@@ -49,7 +49,7 @@ function renderNewDeviceEmail(payload) {
       title: "New sign-in",
       bodyHtml: `
         <p style="margin:0 0 16px;">Hello ${escapeHtml(v.name)},</p>
-        <p style="margin:0 0 20px;">Your SokoFlow account was just signed in on a new device:</p>
+        <p style="margin:0 0 20px;">Your Moyo account was just signed in on a new device:</p>
         <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;font-size:14px;">${table}</table>
         <p style="margin:0 0 8px;">If this was you, you can ignore this email.</p>
         <p style="margin:0;">If not, change your password and sign out the session from your account settings.</p>`,

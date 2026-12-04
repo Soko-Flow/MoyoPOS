@@ -25,7 +25,7 @@ const { getPrisma, disconnectPrisma } = require("../src/lib/database");
 const tag = randomUUID();
 const emails = [];
 const newEmail = (label) => {
-  const email = `google-${label}-${tag}@test.sokoflows.com`;
+  const email = `google-${label}-${tag}@test.moyopos.com`;
   emails.push(email);
   return email;
 };

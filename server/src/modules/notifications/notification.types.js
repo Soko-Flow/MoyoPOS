@@ -1,0 +1,151 @@
+const SECURITY = "SECURITY";
+const SYSTEM = "SYSTEM";
+const LOW = "LOW";
+const NORMAL = "NORMAL";
+const HIGH = "HIGH";
+
+const CHANNELS = ["IN_APP", "DESKTOP", "EMAIL"];
+
+const CATEGORIES = Object.freeze({
+  SECURITY: {
+    channels: ["IN_APP", "DESKTOP", "EMAIL"],
+    locked: ["IN_APP", "EMAIL"],
+    defaults: { IN_APP: true, DESKTOP: true, EMAIL: true },
+  },
+  ACCOUNT: {
+    channels: ["IN_APP", "DESKTOP"],
+    locked: ["IN_APP"],
+    defaults: { IN_APP: true, DESKTOP: true },
+  },
+  SYSTEM: {
+    channels: ["IN_APP", "DESKTOP"],
+    locked: ["IN_APP"],
+    defaults: { IN_APP: true, DESKTOP: true },
+  },
+  BUSINESS: {
+    channels: ["IN_APP", "DESKTOP"],
+    locked: ["IN_APP"],
+    defaults: { IN_APP: true, DESKTOP: true },
+  },
+});
+
+const SECURITY_LINK = "/app/settings/security/";
+const NOT_YOU = "If this wasn't you, change your password now.";
+
+const PLATFORMS = { windows: "Windows", macos: "macOS", linux: "Linux" };
+
+const MFA_TEXT = {
+  "app-enabled": [
+    "Authenticator app turned on",
+    "Signing in now asks for a code from your authenticator app.",
+  ],
+  "app-disabled": [
+    "Authenticator app turned off",
+    "Signing in no longer asks for a code from your authenticator app.",
+  ],
+  "email-enabled": [
+    "Email codes turned on",
+    "Signing in now asks for a code sent to your email.",
+  ],
+  "email-disabled": [
+    "Email codes turned off",
+    "Signing in no longer asks for a code sent to your email.",
+  ],
+  "codes-regenerated": [
+    "New backup codes created",
+    "Your old backup codes no longer work.",
+  ],
+  "code-used": ["A backup code was used", "A backup code was used to sign in."],
+  "reset-by-admin": [
+    "Two-factor sign-in turned off",
+    "An administrator turned off two-factor sign-in and removed your backup codes. Turn it on again from your security settings.",
+  ],
+};
+
+const type = (category, priority, fields, render) =>
+  Object.freeze({ category, priority, fields, render });
+
+const TYPES = Object.freeze({
+  "security.new_sign_in": type(
+    SECURITY,
+    HIGH,
+    ["deviceName", "platform", "location"],
+    ({ deviceName, platform, location }) => {
+      const where = [
+        deviceName ?? "A new device",
+        PLATFORMS[platform] ? `(${PLATFORMS[platform]})` : null,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return {
+        title: "New sign-in to your account",
+        body: `${where}${location ? ` · ${location}` : ""}. ${NOT_YOU}`,
+        link: SECURITY_LINK,
+      };
+    },
+  ),
+
+  "security.password_changed": type(SECURITY, HIGH, ["action"], ({ action }) =>
+    action === "reset"
+      ? {
+          title: "Your password was reset",
+          body: "Your password was reset with an email code and every device was signed out. If this wasn't you, reset it again and turn on two-factor sign-in.",
+          link: SECURITY_LINK,
+        }
+      : {
+          title: "Your password was changed",
+          body: `Your other devices were signed out. ${NOT_YOU}`,
+          link: SECURITY_LINK,
+        },
+  ),
+
+  "security.passkey_added": type(SECURITY, NORMAL, ["name"], ({ name }) => ({
+    title: "Passkey added",
+    body: `"${name ?? "Passkey"}" can now be used to sign in. If this wasn't you, remove it and change your password.`,
+    link: SECURITY_LINK,
+  })),
+
+  "security.passkey_removed": type(SECURITY, NORMAL, ["name"], ({ name }) => ({
+    title: "Passkey removed",
+    body: `"${name ?? "Passkey"}" can no longer be used to sign in.`,
+    link: SECURITY_LINK,
+  })),
+
+  "security.mfa_changed": type(
+    SECURITY,
+    NORMAL,
+    ["action", "remaining"],
+    ({ action, remaining }) => {
+      const [title, body] = MFA_TEXT[action] ?? [
+        "Two-factor sign-in changed",
+        "Your two-factor sign-in settings changed.",
+      ];
+      const left =
+        typeof remaining === "number" ? ` ${remaining} backup codes left.` : "";
+      return { title, body: `${body}${left}`, link: SECURITY_LINK };
+    },
+  ),
+
+  "security.token_reuse": type(SECURITY, HIGH, [], () => ({
+    title: "A session was signed out to protect you",
+    body: `An old sign-in token was used again, so that session was ended. ${NOT_YOU}`,
+    link: SECURITY_LINK,
+  })),
+
+  "system.announcement": type(
+    SYSTEM,
+    NORMAL,
+    ["announcementId", "title", "body", "link"],
+    ({ title, body, link }) => ({
+      title: title ?? "Announcement",
+      body: body ?? "",
+      link: link ?? null,
+    }),
+  ),
+});
+
+const VISIBLE_CATEGORIES = Object.keys(CATEGORIES).filter((category) =>
+  Object.values(TYPES).some((spec) => spec.category === category),
+);
+
+module.exports = { TYPES, CATEGORIES, CHANNELS, VISIBLE_CATEGORIES, LOW };

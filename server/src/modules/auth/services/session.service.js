@@ -22,6 +22,7 @@ const {
   recordEvent,
   failuresSinceLastSuccess,
 } = require("../../security/security.service");
+const notifications = require("../../notifications/notification.service");
 const config = require("../auth.config");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -182,6 +183,15 @@ async function startSession(
       user.email,
       user.id,
     );
+
+    await notifications.notify("security.new_sign_in", {
+      userId: user.id,
+      data: {
+        deviceName: device.name,
+        platform: device.platform,
+        location: formatLocation(location),
+      },
+    });
   }
 
   logger.info(
@@ -393,6 +403,9 @@ async function refresh({ refreshToken }, context) {
       userId: result.userId,
       sessionId: result.sessionId,
       context,
+    });
+    await notifications.notify("security.token_reuse", {
+      userId: result.userId,
     });
   }
   if (result.error) throw invalidRefreshToken();

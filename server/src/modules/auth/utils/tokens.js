@@ -40,6 +40,7 @@ function verifyAccessToken(token) {
       userId: claims.sub,
       sessionId: claims.sid,
       tokenId: claims.jti,
+      expiresAt: claims.exp * 1000,
     };
   } catch {
     return null;

@@ -1,0 +1,63 @@
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function secureApiUrl(raw: string): string {
+  const url = new URL(raw);
+  if (url.protocol !== "https:" && !LOOPBACK.has(url.hostname))
+    throw new Error("NEXT_PUBLIC_API_URL must use https:// unless it is localhost");
+  return raw.replace(/\/+$/, "");
+}
+
+export const API_URL = secureApiUrl(
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000",
+);
+export const API_BASE_URL = `${API_URL}/api/v1`;
+
+export const REQUEST_TIMEOUT_MS = 15_000;
+export const ACCESS_TOKEN_MIN_TTL_MS = 30_000;
+export const MAX_RETRIES = 2;
+export const RETRY_BASE_DELAY_MS = 400;
+
+export const HEADERS = {
+  authorization: "Authorization",
+  requestId: "X-Request-Id",
+  turnstile: "X-Turnstile-Token",
+} as const;
+
+export const ENDPOINTS = {
+  auth: {
+    register: "/auth/register",
+    resendCode: "/auth/resend-code",
+    forgotPassword: "/auth/forgot-password",
+    resetPassword: "/auth/reset-password",
+    me: "/auth/me",
+    account: "/auth/account",
+    sessions: "/auth/sessions",
+    session: (id: string) => `/auth/sessions/${encodeURIComponent(id)}`,
+    changePassword: "/auth/change-password",
+    activity: "/auth/activity",
+    passkeys: "/auth/passkeys",
+    passkey: (id: string) => `/auth/passkeys/${encodeURIComponent(id)}`,
+    mfa: "/auth/mfa",
+    mfaAuthenticatorSetup: "/auth/mfa/authenticator/setup",
+    mfaAuthenticatorEnable: "/auth/mfa/authenticator/enable",
+    mfaEmailCode: "/auth/mfa/email/code",
+    mfaEmailEnable: "/auth/mfa/email/enable",
+    mfaAuthenticatorDisable: "/auth/mfa/authenticator/disable",
+    mfaEmailDisable: "/auth/mfa/email/disable",
+    mfaRecoveryCodes: "/auth/mfa/recovery-codes",
+    linkedAccounts: "/auth/linked-accounts",
+    linkedAccount: (provider: string) =>
+      `/auth/linked-accounts/${encodeURIComponent(provider)}`,
+    reauth: "/auth/reauth",
+    reauthEmail: "/auth/reauth/email",
+  },
+  notifications: {
+    marketing: "/notifications/marketing",
+    list: "/notifications",
+    unreadCount: "/notifications/unread-count",
+    readAll: "/notifications/read-all",
+    read: (id: string) => `/notifications/${encodeURIComponent(id)}/read`,
+    item: (id: string) => `/notifications/${encodeURIComponent(id)}`,
+    preferences: "/notifications/preferences",
+  },
+} as const;

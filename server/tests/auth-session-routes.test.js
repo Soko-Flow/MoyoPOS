@@ -68,7 +68,7 @@ describe("new-device email", () => {
       },
     });
 
-    assert.equal(message.subject, "New sign-in to your SokoFlow account");
+    assert.equal(message.subject, "New sign-in to your Moyo account");
     assert.match(message.text, /Front desk PC \(windows\)/);
     assert.match(message.html, /&lt;b&gt;Gael&lt;\/b&gt;/);
     assert.ok(!message.html.includes("<b>Gael</b>"));
@@ -104,12 +104,12 @@ describe("account deletion and admin routes", () => {
 
   it("explains who deleted the account and escapes HTML", () => {
     const self = deleted("self");
-    assert.equal(self.subject, "Your SokoFlow account was deleted");
+    assert.equal(self.subject, "Your Moyo account was deleted");
     assert.match(self.text, /at your request/);
     assert.ok(self.html.includes("&lt;b&gt;Gael&lt;/b&gt;"));
     assert.ok(!self.html.includes("<b>Gael</b>"));
 
-    assert.match(deleted("admin").text, /by a SokoFlow administrator/);
+    assert.match(deleted("admin").text, /by a Moyo administrator/);
     assert.throws(() => deleted("someone"), /Invalid account-deleted/);
   });
 });

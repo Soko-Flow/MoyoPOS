@@ -6,6 +6,8 @@ const requireRecentAuth = require("../../middleware/requireRecentAuth");
 const { userLimiter } = require("../../middleware/security");
 const schema = require("./admin.schema");
 const controller = require("./admin.controller");
+const messagingSchema = require("./messaging.schema");
+const messaging = require("./messaging.controller");
 
 const router = Router();
 
@@ -62,5 +64,75 @@ router.get(
   controller.securityEvents,
 );
 router.get("/security-events/verify", controller.verifySecurityEvents);
+
+router.get(
+  "/campaigns",
+  validate(messagingSchema.listCampaigns),
+  messaging.listCampaigns,
+);
+router.post(
+  "/campaigns",
+  requireRecentAuth(),
+  validate(messagingSchema.createCampaign),
+  messaging.createCampaign,
+);
+router.get(
+  "/campaigns/:id",
+  validate(messagingSchema.campaignParams),
+  messaging.getCampaign,
+);
+router.patch(
+  "/campaigns/:id",
+  requireRecentAuth(),
+  validate(messagingSchema.updateCampaign),
+  messaging.updateCampaign,
+);
+router.delete(
+  "/campaigns/:id",
+  requireRecentAuth(),
+  validate(messagingSchema.campaignParams),
+  messaging.deleteCampaign,
+);
+router.get(
+  "/campaigns/:id/preview",
+  validate(messagingSchema.campaignParams),
+  messaging.previewCampaign,
+);
+router.post(
+  "/campaigns/:id/test",
+  requireRecentAuth(),
+  validate(messagingSchema.campaignParams),
+  messaging.testCampaign,
+);
+router.post(
+  "/campaigns/:id/send",
+  requireRecentAuth(),
+  validate(messagingSchema.sendCampaign),
+  messaging.sendCampaign,
+);
+router.post(
+  "/campaigns/:id/unschedule",
+  requireRecentAuth(),
+  validate(messagingSchema.campaignParams),
+  messaging.unscheduleCampaign,
+);
+router.post(
+  "/campaigns/:id/cancel",
+  requireRecentAuth(),
+  validate(messagingSchema.campaignParams),
+  messaging.cancelCampaign,
+);
+
+router.get(
+  "/announcements",
+  validate(messagingSchema.listAnnouncements),
+  messaging.listAnnouncements,
+);
+router.post(
+  "/announcements",
+  requireRecentAuth(),
+  validate(messagingSchema.createAnnouncement),
+  messaging.createAnnouncement,
+);
 
 module.exports = router;

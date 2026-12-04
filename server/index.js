@@ -6,6 +6,9 @@ const { closeRedis } = require("./src/lib/redis");
 const { closeQueues } = require("./src/queues");
 const { disconnectPrisma } = require("./src/lib/database");
 require("./src/lib/geoip").loadGeoip();
+const {
+  closeStreams,
+} = require("./src/modules/notifications/notification.hub");
 
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, "Server started");
@@ -30,5 +33,6 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
       await Sentry.close(2000);
       process.exit(0);
     });
+    void closeStreams();
   });
 }

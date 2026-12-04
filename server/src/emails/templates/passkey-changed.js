@@ -13,18 +13,18 @@ const variablesSchema = z.object({
 
 const copy = {
   added: {
-    subject: "A passkey was added to your SokoFlow account",
+    subject: "A passkey was added to your Moyo account",
     title: "Passkey added",
     message:
-      "A new passkey was added to your SokoFlow account. It can be used to sign in without a password.",
+      "A new passkey was added to your Moyo account. It can be used to sign in without a password.",
     warning:
       "If this wasn't you, remove the passkey in your security settings, reset your password and",
   },
   removed: {
-    subject: "A passkey was removed from your SokoFlow account",
+    subject: "A passkey was removed from your Moyo account",
     title: "Passkey removed",
     message:
-      "A passkey was removed from your SokoFlow account. It can no longer be used to sign in.",
+      "A passkey was removed from your Moyo account. It can no longer be used to sign in.",
     warning: "If this wasn't you, reset your password now and",
   },
 };

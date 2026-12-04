@@ -37,11 +37,12 @@ mock.method(webauthn, "verifyAuthentication", () =>
 const request = require("supertest");
 const app = require("../app");
 const { getPrisma, disconnectPrisma } = require("../src/lib/database");
+const { hashPassword } = require("../src/modules/auth/utils/password");
 const {
   startSession,
 } = require("../src/modules/auth/services/session.service");
 
-const email = `passkey-${randomUUID()}@test.sokoflows.com`;
+const email = `passkey-${randomUUID()}@test.moyopos.com`;
 const device = () => ({ id: randomUUID(), name: "CI", platform: "linux" });
 const loginChallenges = [];
 let userId;
@@ -223,7 +224,20 @@ describe("passkeys against a real database", { skip: !hasDb }, () => {
     }
   });
 
+  it("keeps the only sign-in method", async () => {
+    const res = await authed(
+      request(app).delete(`/api/v1/auth/passkeys/${passkeyId}`),
+    );
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, "LAST_SIGN_IN_METHOD");
+  });
+
   it("removes the passkey so it can't sign in", async () => {
+    await getPrisma().user.update({
+      where: { id: userId },
+      data: { passwordHash: await hashPassword("Integration-Pass-01") },
+    });
+
     const res = await authed(
       request(app).delete(`/api/v1/auth/passkeys/${passkeyId}`),
     );

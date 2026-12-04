@@ -56,7 +56,7 @@ async function main() {
   });
   const parsedEmail = email.safeParse(values.email ?? "");
   if (!parsedEmail.success) {
-    throw new Error("Pass --email, for example --email admin@sokoflows.com");
+    throw new Error("Pass --email, for example --email admin@moyopos.com");
   }
   const address = parsedEmail.data;
 
