@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { CURRENCIES, COUNTRIES } = require("./countries");
 
 const emptyToUndefined = (schema) =>
   z.preprocess((v) => (v === "" ? undefined : v), schema);
@@ -25,8 +26,9 @@ const password = z
 
 const pin = z.string().regex(/^\d{4,6}$/, "PIN must be 4 to 6 digits");
 
-const CURRENCIES = ["USD", "CDF"];
-const currency = z.enum(CURRENCIES);
+const currency = z.string().trim().toUpperCase().pipe(z.enum(CURRENCIES));
+const country = z.string().trim().toUpperCase().pipe(z.enum(COUNTRIES));
+const timezone = z.string().trim().min(1).max(64);
 const amountMinor = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const positiveAmountMinor = amountMinor.min(1, "Amount must be greater than 0");
 const money = z.object({ amount: positiveAmountMinor, currency });
@@ -105,6 +107,9 @@ module.exports = {
   pin,
   CURRENCIES,
   currency,
+  COUNTRIES,
+  country,
+  timezone,
   amountMinor,
   positiveAmountMinor,
   money,

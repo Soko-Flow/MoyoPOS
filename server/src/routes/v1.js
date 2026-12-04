@@ -11,5 +11,9 @@ router.use(
 );
 router.use("/email", require("../modules/marketing/email.routes"));
 router.use("/webhooks", require("../modules/marketing/webhooks.routes"));
+router.use(
+  "/companies",
+  require("../modules/companies/routes/companies.routes"),
+);
 
 module.exports = router;

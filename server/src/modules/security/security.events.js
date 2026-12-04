@@ -48,6 +48,7 @@ const EVENTS = Object.freeze({
   txn_auth_used: event(INFO, OK, ["action"]),
   txn_auth_tamper: event(CRITICAL, FAIL, ["action"]),
   admin_campaign_sent: event(WARN, OK, ["scheduled", "recipients"]),
+  company_created: event(INFO, OK, ["businessType", "country"], true),
   admin_campaign_unscheduled: event(INFO, OK),
   admin_campaign_cancelled: event(WARN, OK, ["skipped"]),
   admin_announcement_sent: event(INFO, OK, ["audience"]),

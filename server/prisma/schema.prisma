@@ -115,6 +115,76 @@ enum MarketingDeliveryStatus {
   FAILED
 }
 
+enum BusinessType {
+  RESTAURANT
+  HOTEL
+  BAR
+  SHOP
+  SUPERMARKET
+  PHARMACY
+  SALON
+  OTHER
+}
+
+enum CompanyStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum CompanyMemberStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+}
+
+enum Country {
+  BJ
+  BF
+  CM
+  CG
+  CD
+  GA
+  GH
+  CI
+  KE
+  LS
+  LR
+  MW
+  ML
+  MZ
+  NG
+  RW
+  SN
+  SL
+  SS
+  TZ
+  UG
+  ZM
+  ZW
+}
+
+enum Currency {
+  USD
+  CDF
+  XOF
+  XAF
+  GHS
+  KES
+  LSL
+  ZAR
+  LRD
+  MWK
+  MZN
+  NGN
+  RWF
+  SLE
+  SSP
+  TZS
+  UGX
+  ZMW
+  ZWG
+}
+
 // =============================== MODELS ========================
 
 model User {
@@ -146,6 +216,8 @@ model User {
   marketingCampaigns      MarketingCampaign[]
   marketingDeliveries     MarketingDelivery[]
   announcements           Announcement[]
+  companyMemberships      CompanyMember[]
+  companiesCreated        Company[]                @relation("CompanyCreatedBy")
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -195,7 +267,8 @@ model Role {
   isBuiltIn Boolean  @default(true)
   createdAt DateTime @default(now())
 
-  users User[]
+  users          User[]
+  companyMembers CompanyMember[]
 
   @@map("roles")
 }
@@ -540,4 +613,69 @@ model Announcement {
   @@index([createdById])
   @@index([createdAt])
   @@map("announcements")
+}
+
+model Company {
+  id           String        @id @default(uuid())
+  name         String
+  businessType BusinessType
+  country      Country
+  city         String
+  address      String?
+  currency     Currency
+  timezone     String 
+  contactEmail String?
+  contactPhone String?
+  logoKey      String?
+  status       CompanyStatus @default(ACTIVE)
+  suspendedAt  DateTime?
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  createdBy      User?           @relation("CompanyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  members        CompanyMember[]
+  establishments Establishment[]
+
+  @@index([createdById])
+  @@index([status])
+  @@map("companies")
+}
+
+model CompanyMember {
+  id        String              @id @default(uuid())
+  companyId String
+  userId    String
+  roleId    String
+  status    CompanyMemberStatus @default(ACTIVE)
+  joinedAt  DateTime?
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role    Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, userId])
+  @@index([userId])
+  @@index([roleId])
+  @@map("company_members")
+}
+
+model Establishment {
+  id        String       @id @default(uuid())
+  companyId String
+  name      String
+  type      BusinessType
+  city      String?
+  address   String?
+  phone     String?
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("establishments")
 }
