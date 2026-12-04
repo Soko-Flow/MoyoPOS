@@ -20,6 +20,14 @@ const DELIVERY_STATUSES = [
   "FAILED",
 ];
 
+const AUDIENCE = {
+  status: "ACTIVE",
+  emailVerifiedAt: { not: null },
+  marketingConsent: { is: { status: "SUBSCRIBED" } },
+};
+
+const audienceSize = () => getPrisma().user.count({ where: AUDIENCE });
+
 const queueStart = (campaignId) =>
   queues.enqueue(
     "marketing",
@@ -28,8 +36,8 @@ const queueStart = (campaignId) =>
     { jobId: `campaign-start-${campaignId}` },
   );
 
-async function notChanged(campaignId, message) {
-  const exists = await getPrisma().marketingCampaign.count({
+async function notChanged(campaignId, message, db = getPrisma()) {
+  const exists = await db.marketingCampaign.count({
     where: { id: campaignId },
   });
   return exists
@@ -37,32 +45,62 @@ async function notChanged(campaignId, message) {
     : new NotFoundError("Campaign not found");
 }
 
-async function startCampaign(campaignId) {
+const sendable = (campaignId, updatedAt) => ({
+  id: campaignId,
+  status: { in: ["DRAFT", "SCHEDULED"] },
+  ...(updatedAt && { updatedAt }),
+});
+
+const CHANGED = "This campaign changed or was already sent";
+
+async function startCampaign(campaignId, { tx, updatedAt } = {}) {
   config.ensureSending();
-  const started = await getPrisma().marketingCampaign.updateMany({
-    where: { id: campaignId, status: { in: ["DRAFT", "SCHEDULED"] } },
+  const db = tx ?? getPrisma();
+  const started = await db.marketingCampaign.updateMany({
+    where: sendable(campaignId, updatedAt),
     data: { status: "SENDING", startedAt: new Date() },
   });
   if (started.count === 0)
     throw await notChanged(
       campaignId,
-      "Only a draft or scheduled campaign can be sent",
+      updatedAt ? CHANGED : "Only a draft or scheduled campaign can be sent",
+      db,
     );
-  await queueStart(campaignId);
+  if (!tx) await queueStart(campaignId);
 }
 
-async function scheduleCampaign(campaignId, scheduledAt) {
+async function scheduleCampaign(
+  campaignId,
+  scheduledAt,
+  { tx, updatedAt } = {},
+) {
   if (!(scheduledAt instanceof Date) || scheduledAt.getTime() <= Date.now())
     throw new BadRequestError("Pick a time in the future");
   config.ensureSending();
-  const scheduled = await getPrisma().marketingCampaign.updateMany({
-    where: { id: campaignId, status: { in: ["DRAFT", "SCHEDULED"] } },
+  const db = tx ?? getPrisma();
+  const scheduled = await db.marketingCampaign.updateMany({
+    where: sendable(campaignId, updatedAt),
     data: { status: "SCHEDULED", scheduledAt },
   });
   if (scheduled.count === 0)
     throw await notChanged(
       campaignId,
-      "Only a draft or scheduled campaign can be scheduled",
+      updatedAt
+        ? CHANGED
+        : "Only a draft or scheduled campaign can be scheduled",
+      db,
+    );
+}
+
+async function unscheduleCampaign(campaignId) {
+  const unscheduled = await getPrisma().marketingCampaign.updateMany({
+    where: { id: campaignId, status: "SCHEDULED" },
+    data: { status: "DRAFT", scheduledAt: null },
+  });
+  if (unscheduled.count === 0)
+    throw await notChanged(
+      campaignId,
+      "Only a scheduled campaign can be unscheduled",
     );
 }
 
@@ -152,8 +190,12 @@ async function campaignStats(campaignId) {
 }
 
 module.exports = {
+  AUDIENCE,
+  audienceSize,
+  queueStart,
   startCampaign,
   scheduleCampaign,
+  unscheduleCampaign,
   cancelCampaign,
   finishIfDone,
   startDueCampaigns,

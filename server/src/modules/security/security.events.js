@@ -47,6 +47,10 @@ const EVENTS = Object.freeze({
   txn_auth_fail: event(WARN, FAIL, ["action", "method", "reason"], true),
   txn_auth_used: event(INFO, OK, ["action"]),
   txn_auth_tamper: event(CRITICAL, FAIL, ["action"]),
+  admin_campaign_sent: event(WARN, OK, ["scheduled", "recipients"]),
+  admin_campaign_unscheduled: event(INFO, OK),
+  admin_campaign_cancelled: event(WARN, OK, ["skipped"]),
+  admin_announcement_sent: event(INFO, OK, ["audience"]),
   excess_rate_limit_exceeded: event(WARN, FAIL, ["limiter", "path"]),
   turnstile_fail: event(WARN, FAIL, ["path"]),
 });

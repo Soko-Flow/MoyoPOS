@@ -4,7 +4,7 @@ const { AppError, ConflictError, NotFoundError } = require("../../errors");
 const { revokeSessions } = require("../auth/services/session.service");
 const mfaService = require("../auth/services/mfa.service");
 const accountService = require("../auth/services/account.service");
-const approvalService = require("../auth/services/approval.service");
+const { approvalStep, consume } = require("./admin.approvals");
 const { recordEvent } = require("../security/security.service");
 const { ensureNotLastAdmin } = require("./admin.roles");
 
@@ -47,28 +47,6 @@ const eventFor = (admin, userId, context) => ({
   context,
   target: { type: "user", id: userId },
 });
-
-async function approvalStep(admin, body, action, payload, summary, context) {
-  if (body.approvalId) return null;
-  const approval = await approvalService.requestApproval(
-    { userId: admin.id, sessionId: admin.sessionId, action, payload, summary },
-    context,
-  );
-  return { approvalRequired: true, approval };
-}
-
-const consume = (admin, approvalId, action, payload, context) => (tx) =>
-  approvalService.consumeApproval(
-    tx,
-    {
-      approvalId,
-      userId: admin.id,
-      sessionId: admin.sessionId,
-      action,
-      payload,
-    },
-    context,
-  );
 
 async function listUsers({ page, limit, search, status, role, sort }) {
   const prisma = getPrisma();

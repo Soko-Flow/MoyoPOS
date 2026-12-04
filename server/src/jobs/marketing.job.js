@@ -17,12 +17,6 @@ const BATCH = 500;
 const campaignPayload = z.object({ campaignId: z.string().uuid() }).strict();
 const sendPayload = z.object({ deliveryId: z.string().uuid() }).strict();
 
-const AUDIENCE = {
-  status: "ACTIVE",
-  emailVerifiedAt: { not: null },
-  marketingConsent: { is: { status: "SUBSCRIBED" } },
-};
-
 const isLastAttempt = (job) =>
   (job.attemptsMade ?? 0) + 1 >= (job.opts?.attempts ?? 1);
 const errorText = (err) => String(err?.message ?? err).slice(0, 300);
@@ -53,7 +47,7 @@ async function startCampaign(job) {
       return { campaignId, stopped: campaign?.status ?? "MISSING", total };
 
     const users = await prisma.user.findMany({
-      where: AUDIENCE,
+      where: campaigns.AUDIENCE,
       select: { id: true, email: true },
       orderBy: { id: "asc" },
       take: BATCH,

@@ -44,6 +44,16 @@ const QUEUES = {
       removeOnFail: { age: 7 * DAY },
     },
   },
+  notifications: {
+    name: "notifications",
+    concurrency: 2,
+    jobOptions: {
+      attempts: 5,
+      backoff: { type: "exponential", delay: 5000 },
+      removeOnComplete: { age: DAY, count: 500 },
+      removeOnFail: { age: 7 * DAY },
+    },
+  },
 };
 
 module.exports = { QUEUES };

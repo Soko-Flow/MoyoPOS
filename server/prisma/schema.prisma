@@ -145,6 +145,7 @@ model User {
   marketingConsent        MarketingConsent?
   marketingCampaigns      MarketingCampaign[]
   marketingDeliveries     MarketingDelivery[]
+  announcements           Announcement[]
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -509,4 +510,34 @@ model MarketingDelivery {
   @@index([campaignId, status])
   @@index([userId])
   @@map("marketing_deliveries")
+}
+
+enum AnnouncementAudience {
+  ALL
+  SELF
+}
+
+enum AnnouncementStatus {
+  SENDING
+  SENT
+}
+
+model Announcement {
+  id          String               @id @default(uuid())
+  title       String
+  body        String
+  link        String?
+  audience    AnnouncementAudience
+  status      AnnouncementStatus   @default(SENDING)
+  cursor      String?
+  recipients  Int                  @default(0)
+  createdById String?
+  createdAt   DateTime             @default(now())
+  completedAt DateTime?
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("announcements")
 }

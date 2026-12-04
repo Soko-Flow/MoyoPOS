@@ -1,4 +1,5 @@
 const SECURITY = "SECURITY";
+const SYSTEM = "SYSTEM";
 const LOW = "LOW";
 const NORMAL = "NORMAL";
 const HIGH = "HIGH";
@@ -130,6 +131,17 @@ const TYPES = Object.freeze({
     body: `An old sign-in token was used again, so that session was ended. ${NOT_YOU}`,
     link: SECURITY_LINK,
   })),
+
+  "system.announcement": type(
+    SYSTEM,
+    NORMAL,
+    ["announcementId", "title", "body", "link"],
+    ({ title, body, link }) => ({
+      title: title ?? "Announcement",
+      body: body ?? "",
+      link: link ?? null,
+    }),
+  ),
 });
 
 const VISIBLE_CATEGORIES = Object.keys(CATEGORIES).filter((category) =>

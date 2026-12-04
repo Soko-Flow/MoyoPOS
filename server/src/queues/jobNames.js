@@ -7,4 +7,5 @@ module.exports = {
     SEND: "send-campaign-email",
     START_DUE: "start-due-campaigns",
   },
+  NOTIFICATIONS: { ANNOUNCE: "send-announcement" },
 };
