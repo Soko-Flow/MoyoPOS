@@ -7,6 +7,9 @@ const JOB_NAMES = require("../../../queues/jobNames");
 const { formatTime } = require("./session.service");
 const { recordEvent } = require("../../security/security.service");
 const { ensureNotLastAdmin } = require("../../admin/admin.roles");
+const {
+  ensureNotSoleOwner,
+} = require("../../companies/validation/company.roles");
 
 async function queueDeletedEmail(user, by, now) {
   try {
@@ -41,6 +44,7 @@ async function deleteAccount(
     if (!found) throw new NotFoundError("User not found");
 
     await ensureNotLastAdmin(tx, userId);
+    await ensureNotSoleOwner(tx, userId);
     if (inTransaction) await inTransaction(tx);
 
     await recordEvent(

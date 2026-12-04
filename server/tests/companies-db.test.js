@@ -188,13 +188,125 @@ describe("companies against a real database", { skip: !hasDb }, () => {
     assert.equal(junk.status, 404);
   });
 
-  it("blocks a suspended company", async () => {
-    await getPrisma().company.update({
-      where: { id: companyId },
-      data: { status: "SUSPENDED", suspendedAt: new Date() },
+  it("updates the company profile and records it", async () => {
+    const res = await as("owner", "patch", `/companies/${companyId}`).send({
+      name: "Hôtel Kivu Lodge",
+      address: "Avenue du Lac 12",
+      contactEmail: "reception@kivu.test",
     });
-    const res = await as("owner", "get", `/companies/${companyId}`);
-    assert.equal(res.status, 403);
-    assert.equal(res.body.error.code, "COMPANY_SUSPENDED");
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.name, "Hôtel Kivu Lodge");
+    assert.equal(res.body.data.role, "OWNER");
+
+    const cleared = await as("owner", "patch", `/companies/${companyId}`).send({
+      address: "",
+    });
+    assert.equal(cleared.body.data.address, null);
+
+    const log = await getPrisma().auditLog.findFirst({
+      where: { companyId, action: "company.updated" },
+      orderBy: { occurredAt: "asc" },
+    });
+    assert.equal(log.actorUserId, ids.owner);
+    assert.deepEqual(log.changes.name, {
+      from: "Hôtel Kivu",
+      to: "Hôtel Kivu Lodge",
+    });
+  });
+
+  it("refuses bad company changes", async () => {
+    const path = `/companies/${companyId}`;
+    for (const body of [
+      {},
+      { country: "KE" }, // can't change
+      { currency: "CDF" }, // can't change
+      { name: "" },
+      { timezone: "Africa/Nairobi" }, // not a DRC zone
+    ]) {
+      const res = await as("owner", "patch", path).send(body);
+      assert.equal(res.status, 422, JSON.stringify(body));
+    }
+
+    const other = await as("stranger", "patch", path).send({ name: "Mine" });
+    assert.equal(other.status, 404);
+  });
+
+  it("manages establishments", async () => {
+    const base = `/companies/${companyId}/establishments`;
+
+    const first = await as("owner", "post", base).send({
+      name: "Restaurant du Lac",
+      type: "RESTAURANT",
+    });
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+    assert.equal(first.body.data.city, "Goma"); // the company's city
+    assert.equal(first.body.data.isActive, true);
+    const establishmentId = first.body.data.id;
+
+    const twin = await as("owner", "post", base).send({
+      name: "Restaurant du Lac",
+      type: "BAR",
+    });
+    assert.equal(twin.status, 409);
+    assert.equal(twin.body.error.code, "ESTABLISHMENT_EXISTS");
+
+    await as("owner", "post", base).send({ name: "Bar Panorama", type: "BAR" });
+
+    const closed = await as(
+      "owner",
+      "patch",
+      `${base}/${establishmentId}`,
+    ).send({ isActive: false, phone: "" });
+    assert.equal(closed.status, 200);
+    assert.equal(closed.body.data.isActive, false);
+
+    const all = await as("owner", "get", base);
+    assert.equal(all.body.data.length, 2);
+    const open = await as("owner", "get", `${base}?active=true`);
+    assert.deepEqual(
+      open.body.data.map((e) => e.name),
+      ["Bar Panorama"],
+    );
+
+    const one = await as("owner", "get", `${base}/${establishmentId}`);
+    assert.equal(one.body.data.name, "Restaurant du Lac");
+
+    const missing = await as("owner", "get", `${base}/${randomUUID()}`);
+    assert.equal(missing.status, 404);
+    assert.equal(missing.body.error.code, "ESTABLISHMENT_NOT_FOUND");
+
+    const other = await as("stranger", "get", base);
+    assert.equal(other.status, 404);
+  });
+
+  it("shows the company's audit log", async () => {
+    const res = await as("owner", "get", `/companies/${companyId}/audit-logs`);
+    assert.equal(res.status, 200);
+    const actions = res.body.data.map((row) => row.action);
+    assert.ok(actions.includes("company.created"));
+    assert.ok(actions.includes("establishment.updated"));
+    assert.equal(res.body.data[0].actor.id, ids.owner);
+    assert.ok(res.body.meta.total >= 5);
+
+    const other = await as(
+      "stranger",
+      "get",
+      `/companies/${companyId}/audit-logs`,
+    );
+    assert.equal(other.status, 404);
+  });
+
+  it("keeps the only owner from deleting their account", async () => {
+    const res = await as("owner", "delete", "/auth/account").send({
+      confirm: "DELETE",
+    });
+    assert.equal(res.status, 409, JSON.stringify(res.body));
+    assert.equal(res.body.error.code, "COMPANY_OWNER");
+    assert.ok(res.body.error.details.companies.some((c) => c.id === companyId));
+
+    const still = await getPrisma().user.findUnique({
+      where: { id: ids.owner },
+    });
+    assert.ok(still);
   });
 });

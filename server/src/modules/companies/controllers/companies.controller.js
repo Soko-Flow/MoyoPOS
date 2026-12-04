@@ -1,4 +1,5 @@
-const { ok, created } = require("../../../utils/response");
+const { ok, created, paginated } = require("../../../utils/response");
+const clientContext = require("../../../utils/clientContext");
 const {
   COUNTRY_INFO,
   CURRENCY_DECIMALS,
@@ -6,7 +7,7 @@ const {
 } = require("../../../utils/countries");
 const { BUSINESS_TYPES } = require("../validation/companies.schema");
 const companiesService = require("../services/companies.service");
-const clientContext = require("../../../utils/clientContext");
+const auditService = require("../../audit/audit.service");
 
 exports.options = (req, res) =>
   ok(res, {
@@ -38,3 +39,23 @@ exports.create = async (req, res) => {
 
 exports.get = async (req, res) =>
   ok(res, await companiesService.getCompany(req.company));
+
+exports.update = async (req, res) =>
+  ok(
+    res,
+    await companiesService.updateCompany(
+      req.company,
+      req.user.id,
+      req.valid.body,
+      clientContext(req),
+    ),
+  );
+
+exports.auditLogs = async (req, res) => {
+  const { page, limit } = req.valid.query;
+  const { items, total } = await auditService.listAuditLogs(req.company.id, {
+    page,
+    limit,
+  });
+  return paginated(res, items, { page, limit, total });
+};

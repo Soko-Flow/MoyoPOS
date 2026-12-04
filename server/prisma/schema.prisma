@@ -185,6 +185,16 @@ enum Currency {
   ZWG
 }
 
+enum AnnouncementAudience {
+  ALL
+  SELF
+}
+
+enum AnnouncementStatus {
+  SENDING
+  SENT
+}
+
 // =============================== MODELS ========================
 
 model User {
@@ -585,16 +595,6 @@ model MarketingDelivery {
   @@map("marketing_deliveries")
 }
 
-enum AnnouncementAudience {
-  ALL
-  SELF
-}
-
-enum AnnouncementStatus {
-  SENDING
-  SENT
-}
-
 model Announcement {
   id          String               @id @default(uuid())
   title       String
@@ -623,7 +623,7 @@ model Company {
   city         String
   address      String?
   currency     Currency
-  timezone     String 
+  timezone     String
   contactEmail String?
   contactPhone String?
   logoKey      String?
@@ -676,6 +676,25 @@ model Establishment {
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
-  @@index([companyId])
+  @@unique([companyId, name])
   @@map("establishments")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  companyId   String?
+  actorUserId String?
+  action      String
+  targetType  String
+  targetId    String?
+  changes     Json?
+  requestId   String?
+  ipAddress   String?
+  userAgent   String?
+  occurredAt  DateTime @default(now())
+
+  @@index([companyId, occurredAt])
+  @@index([targetType, targetId])
+  @@index([actorUserId])
+  @@map("audit_logs")
 }

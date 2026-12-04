@@ -1,7 +1,9 @@
 const env = require("../config/env");
 
+/** @type {import("@prisma/client").PrismaClient | undefined} */
 let database;
 
+/** @returns {import("@prisma/client").PrismaClient} */
 function getPrisma() {
   if (database) return database;
 

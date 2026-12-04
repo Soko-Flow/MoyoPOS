@@ -1,6 +1,8 @@
 const { getPrisma } = require("../../../lib/database");
-const { AppError } = require("../../../errors");
+const { AppError, ValidationError } = require("../../../errors");
+const { timezonesFor } = require("../../../utils/countries");
 const { recordEvent } = require("../../security/security.service");
+const { diff, writeAudit } = require("../../audit/audit.service");
 const {
   COMPANY_ROLES,
   permissionsFor,
@@ -22,6 +24,12 @@ const companySelect = {
   updatedAt: true,
 };
 
+const withAccess = (row, company) => ({
+  ...row,
+  role: company.role,
+  permissions: company.permissions,
+});
+
 async function createCompany(userId, input, context) {
   const company = await getPrisma().$transaction(async (tx) => {
     const owner = await tx.role.findUnique({
@@ -34,7 +42,7 @@ async function createCompany(userId, input, context) {
       });
     }
 
-    return tx.company.create({
+    const created = await tx.company.create({
       data: {
         ...input,
         createdById: userId,
@@ -49,6 +57,18 @@ async function createCompany(userId, input, context) {
       },
       select: companySelect,
     });
+
+    await writeAudit(
+      tx,
+      {
+        companyId: created.id,
+        actorUserId: userId,
+        action: "company.created",
+        targetId: created.id,
+      },
+      context,
+    );
+    return created;
   });
 
   await recordEvent("company_created", {
@@ -58,11 +78,10 @@ async function createCompany(userId, input, context) {
     metadata: { businessType: company.businessType, country: company.country },
   });
 
-  return {
-    ...company,
+  return withAccess(company, {
     role: COMPANY_ROLES.OWNER,
     permissions: permissionsFor(COMPANY_ROLES.OWNER),
-  };
+  });
 }
 
 async function listCompanies(userId) {
@@ -84,7 +103,52 @@ async function getCompany(company) {
     where: { id: company.id },
     select: companySelect,
   });
-  return { ...row, role: company.role, permissions: company.permissions };
+  return withAccess(row, company);
 }
 
-module.exports = { createCompany, listCompanies, getCompany };
+async function updateCompany(company, userId, input, context) {
+  const updated = await getPrisma().$transaction(async (tx) => {
+    const before = await tx.company.findUnique({
+      where: { id: company.id },
+      select: companySelect,
+    });
+
+    if (input.timezone !== undefined) {
+      const timezones = timezonesFor(before.country);
+      if (!timezones.includes(input.timezone)) {
+        throw new ValidationError("Invalid request data", [
+          {
+            path: "body.timezone",
+            message: `Use one of: ${timezones.join(", ")}`,
+          },
+        ]);
+      }
+    }
+
+    const after = await tx.company.update({
+      where: { id: company.id },
+      data: input,
+      select: companySelect,
+    });
+
+    const changes = diff(before, input);
+    if (Object.keys(changes).length) {
+      await writeAudit(
+        tx,
+        {
+          companyId: company.id,
+          actorUserId: userId,
+          action: "company.updated",
+          targetId: company.id,
+          changes,
+        },
+        context,
+      );
+    }
+    return after;
+  });
+
+  return withAccess(updated, company);
+}
+
+module.exports = { createCompany, listCompanies, getCompany, updateCompany };
