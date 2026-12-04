@@ -93,9 +93,6 @@ const schema = z.object({
   AUTH_SESSION_MAX_DAYS: z.coerce.number().int().positive().default(90),
   AUTH_MAX_SESSIONS: z.coerce.number().int().positive().default(10),
   GEOIP_DB_PATH: optionalString,
-  // Address lookup for establishment coordinates (Nominatim API). The public
-  // OpenStreetMap server allows 1 request per second for user actions; set
-  // "" to turn the lookup off.
   GEOCODER_URL: z
     .union([z.literal(""), z.string().url()])
     .default("https://nominatim.openstreetmap.org"),
@@ -105,6 +102,22 @@ const schema = z.object({
     .min(1)
     .default("Moyo/1.0 (+https://moyopos.com)"),
   APP_TIMEZONE: z.string().min(1).default("Africa/Kigali"),
+  SITE_URL: z
+    .string()
+    .url()
+    .default("https://moyopos.com")
+    .transform((value) => value.replace(/\/+$/, "")),
+  COMPANY_INVITATION_TTL_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(30)
+    .default(7),
+  COMPANY_MAX_PENDING_INVITATIONS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(100),
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   PASSKEY_RP_ID: optionalString,

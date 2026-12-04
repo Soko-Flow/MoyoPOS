@@ -52,6 +52,15 @@ async function cleanupExpiredTokens(job) {
   const actionApprovals = await prisma.actionApproval.deleteMany({
     where: { expiresAt: { lt: dayAgo } },
   });
+  const monthAgo = new Date(now.getTime() - 30 * DAY_MS);
+  const invitations = await prisma.companyInvitation.deleteMany({
+    where: {
+      OR: [
+        { status: { not: "PENDING" }, updatedAt: { lt: monthAgo } },
+        { expiresAt: { lt: monthAgo } },
+      ],
+    },
+  });
   await job.updateProgress(75);
 
   const securityEvents = await prisma.securityEvent.deleteMany({
@@ -76,6 +85,7 @@ async function cleanupExpiredTokens(job) {
     webauthnChallenges: webauthnChallenges.count,
     mfaLogins: mfaLogins.count,
     actionApprovals: actionApprovals.count,
+    invitations: invitations.count,
     securityEvents: securityEvents.count,
     notifications,
   };
@@ -85,8 +95,6 @@ async function cleanupExpiredTokens(job) {
   return { removed, securityLog };
 }
 
-// Logs the chain head every day. Those log lines live outside the database,
-// so a rewritten chain won't match the heads recorded before.
 async function checkSecurityLog(job) {
   const result = await verifyChain();
   if (result.valid) {

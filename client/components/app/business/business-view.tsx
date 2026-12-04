@@ -18,6 +18,7 @@ import { BusinessSettings } from "@/components/app/business/business-settings";
 import { CountryFlag } from "@/components/app/business/country-select";
 import { TYPE_ICONS } from "@/components/app/business/create-business-form";
 import { EstablishmentsSection } from "@/components/app/business/establishments-section";
+import { TeamSection } from "@/components/app/business/team-section";
 import { messageFor, ENTER } from "@/components/auth/shared";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -36,7 +37,7 @@ import type { Company } from "@/lib/api";
 import { CURRENCY_NAMES, countryInfo, timezoneLabel } from "@/lib/business";
 import { cn } from "@/lib/utils";
 
-type Tab = "overview" | "locations" | "settings" | "activity";
+type Tab = "overview" | "locations" | "team" | "settings" | "activity";
 
 export function BusinessView() {
   const router = useRouter();
@@ -76,6 +77,11 @@ export function BusinessView() {
     ? [
         { value: "overview", label: "Overview", show: true },
         { value: "locations", label: "Locations", show: true },
+        {
+          value: "team",
+          label: "Team",
+          show: can(company, "members.manage"),
+        },
         {
           value: "settings",
           label: "Settings",
@@ -174,6 +180,11 @@ export function BusinessView() {
             <TabsContent value="locations" className="pt-6">
               <EstablishmentsSection company={company} />
             </TabsContent>
+            {can(company, "members.manage") ? (
+              <TabsContent value="team" className="pt-6">
+                <TeamSection company={company} />
+              </TabsContent>
+            ) : null}
             {can(company, "company.settings") ? (
               <TabsContent value="settings" className="pt-6">
                 <BusinessSettings

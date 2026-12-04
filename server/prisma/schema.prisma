@@ -195,12 +195,23 @@ enum AnnouncementStatus {
   SENT
 }
 
+enum CompanyInvitationStatus {
+  PENDING
+  ACCEPTED
+  CANCELLED
+}
+
 enum OwnershipTransferStatus {
   PENDING
   ACCEPTED
   DECLINED
   CANCELLED
   EXPIRED
+}
+
+enum GeoPrecision {
+  ADDRESS
+  CITY
 }
 
 // =============================== MODELS ========================
@@ -236,6 +247,7 @@ model User {
   announcements           Announcement[]
   companyMemberships      CompanyMember[]
   companiesCreated        Company[]                @relation("CompanyCreatedBy")
+  invitationsSent         CompanyInvitation[]      @relation("InvitationSentBy")
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -285,8 +297,9 @@ model Role {
   isBuiltIn Boolean  @default(true)
   createdAt DateTime @default(now())
 
-  users          User[]
-  companyMembers CompanyMember[]
+  users              User[]
+  companyMembers     CompanyMember[]
+  companyInvitations CompanyInvitation[]
 
   @@map("roles")
 }
@@ -641,10 +654,11 @@ model Company {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  createdBy           User?           @relation("CompanyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy           User?               @relation("CompanyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   members             CompanyMember[]
-  secondaryCurrencies Currency[]      @default([])
+  secondaryCurrencies Currency[]          @default([])
   establishments      Establishment[]
+  invitations         CompanyInvitation[]
 
   @@index([createdById])
   @@index([status])
@@ -652,18 +666,23 @@ model Company {
 }
 
 model CompanyMember {
-  id        String              @id @default(uuid())
-  companyId String
-  userId    String
-  roleId    String
-  status    CompanyMemberStatus @default(ACTIVE)
-  joinedAt  DateTime?
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
+  id                String              @id @default(uuid())
+  companyId         String
+  userId            String
+  roleId            String
+  status            CompanyMemberStatus @default(ACTIVE)
+  allEstablishments Boolean             @default(true)
+  phone             String?
+  pinHash           String?
+  pinUpdatedAt      DateTime?
+  joinedAt          DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role    Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  company        Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           Role                  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  establishments MemberEstablishment[]
 
   @@unique([companyId, userId])
   @@index([userId])
@@ -671,11 +690,48 @@ model CompanyMember {
   @@map("company_members")
 }
 
-/// How precise an establishment's coordinates are: found from the street
-/// address, or only from the city (its centre).
-enum GeoPrecision {
-  ADDRESS
-  CITY
+model MemberEstablishment {
+  memberId        String
+  establishmentId String
+  createdAt       DateTime @default(now())
+
+  member        CompanyMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  establishment Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, establishmentId])
+  @@index([establishmentId])
+  @@map("member_establishments")
+}
+
+model CompanyInvitation {
+  id                String                  @id @default(uuid())
+  companyId         String
+  email             String
+  roleId            String
+  allEstablishments Boolean                 @default(false)
+  establishmentIds  String[]                @default([])
+  tokenHash         String                  @unique
+  status            CompanyInvitationStatus @default(PENDING)
+  invitedById       String?
+  acceptedUserId    String?
+  sendCount         Int                     @default(1)
+  sentAt            DateTime                @default(now())
+  expiresAt         DateTime
+  acceptedAt        DateTime?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  role      Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy User?   @relation("InvitationSentBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status])
+  @@index([email])
+  @@index([roleId])
+  @@index([invitedById])
+  @@index([status, updatedAt])
+  @@index([expiresAt])
+  @@map("company_invitations")
 }
 
 model Establishment {
@@ -686,7 +742,6 @@ model Establishment {
   city         String?
   address      String?
   phone        String?
-  /// Looked up from the address by the geocoder; null when not found.
   latitude     Float?
   longitude    Float?
   geoPrecision GeoPrecision?
@@ -694,7 +749,8 @@ model Establishment {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  members MemberEstablishment[]
 
   @@unique([companyId, name])
   @@map("establishments")

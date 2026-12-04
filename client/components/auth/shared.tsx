@@ -61,6 +61,23 @@ const AUTH_ERRORS: Record<string, string> = {
     "You're the only owner of a business, so your profile can't be deleted yet.",
   ESTABLISHMENT_EXISTS: "A location with this name already exists.",
   ESTABLISHMENT_NOT_FOUND: "That location no longer exists. Refresh the page.",
+  INVITATION_INVALID:
+    "This invitation link is no longer valid. Ask the business to send a new one.",
+  ACCOUNT_EXISTS:
+    "You already have a Moyo account with this email. Sign in to accept.",
+  INVITATION_EMAIL_MISMATCH:
+    "This invitation was sent to another email address. Sign in with that one.",
+  MEMBER_EXISTS: "This person is already part of the team.",
+  MEMBER_NOT_FOUND: "This team member no longer exists. Refresh the page.",
+  INVITATION_NOT_FOUND: "This invitation no longer exists. Refresh the page.",
+  INVITATION_LIMIT:
+    "This business has too many pending invitations. Cancel some first.",
+  INVITATION_RECENTLY_SENT:
+    "The invitation was just sent. Wait a minute before sending it again.",
+  ROLE_NOT_ALLOWED: "You can't give or change this role.",
+  LAST_OWNER: "A business needs at least one owner.",
+  CANNOT_TARGET_SELF: "You can't change your own membership here.",
+  SIGNED_OUT: "Your session ended. Sign in again.",
   VALIDATION_ERROR: "Some details aren't valid. Check them and try again.",
   NETWORK_ERROR:
     "Can't reach Moyo. Check your internet connection and try again.",

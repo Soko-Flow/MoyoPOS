@@ -19,6 +19,7 @@ import {
   SettingsIcon,
   ShieldIcon,
   StoreIcon,
+  UsersIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -133,6 +134,12 @@ const BUSINESS_TABS: {
     label: "Locations",
     icon: MapPinIcon,
     keywords: ["establishments", "branches", "shops", "add location"],
+  },
+  {
+    tab: "team",
+    label: "Team",
+    icon: UsersIcon,
+    keywords: ["members", "staff", "employees", "invite", "roles", "cashier"],
   },
   {
     tab: "settings",

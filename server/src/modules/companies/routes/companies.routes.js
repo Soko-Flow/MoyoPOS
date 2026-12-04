@@ -2,11 +2,14 @@ const { Router } = require("express");
 const validate = require("../../../middleware/validate");
 const authenticate = require("../../../middleware/authenticate");
 const requireCompany = require("../../../middleware/requireCompany");
+const requireRecentAuth = require("../../../middleware/requireRecentAuth");
 const { userLimiter } = require("../../../middleware/security");
 const { PERMISSIONS } = require("../validation/company.roles");
 const schema = require("../validation/companies.schema");
 const controller = require("../controllers/companies.controller");
 const establishments = require("../controllers/establishments.controller");
+const membersSchema = require("../validation/members.schema");
+const members = require("../controllers/members.controller");
 
 const router = Router();
 
@@ -58,6 +61,86 @@ router.patch(
   requireCompany({ permission: PERMISSIONS.ESTABLISHMENTS_MANAGE }),
   validate(schema.updateEstablishment),
   establishments.update,
+);
+
+const member = requireCompany({ permission: PERMISSIONS.COMPANY_VIEW });
+
+router.get(
+  "/:companyId/me",
+  member,
+  validate(membersSchema.myMembership),
+  members.mine,
+);
+router.patch(
+  "/:companyId/me",
+  member,
+  validate(membersSchema.updateMyMembership),
+  members.updateMine,
+);
+router.put(
+  "/:companyId/me/pin",
+  member,
+  requireRecentAuth(),
+  validate(membersSchema.setMyPin),
+  members.setMyPin,
+);
+router.get(
+  "/:companyId/me/activity",
+  member,
+  validate(membersSchema.myActivity),
+  members.myActivity,
+);
+
+const manageMembers = requireCompany({
+  permission: PERMISSIONS.MEMBERS_MANAGE,
+});
+
+router.get(
+  "/:companyId/members",
+  manageMembers,
+  validate(membersSchema.listMembers),
+  members.list,
+);
+router.patch(
+  "/:companyId/members/:memberId",
+  manageMembers,
+  requireRecentAuth(),
+  validate(membersSchema.updateMember),
+  members.update,
+);
+router.delete(
+  "/:companyId/members/:memberId",
+  manageMembers,
+  requireRecentAuth(),
+  validate(membersSchema.member),
+  members.remove,
+);
+
+router.get(
+  "/:companyId/invitations",
+  manageMembers,
+  validate(membersSchema.listInvitations),
+  members.listInvitations,
+);
+router.post(
+  "/:companyId/invitations",
+  manageMembers,
+  requireRecentAuth(),
+  validate(membersSchema.createInvitation),
+  members.invite,
+);
+router.post(
+  "/:companyId/invitations/:invitationId/resend",
+  manageMembers,
+  requireRecentAuth(),
+  validate(membersSchema.invitation),
+  members.resendInvitation,
+);
+router.delete(
+  "/:companyId/invitations/:invitationId",
+  manageMembers,
+  validate(membersSchema.invitation),
+  members.cancelInvitation,
 );
 
 module.exports = router;

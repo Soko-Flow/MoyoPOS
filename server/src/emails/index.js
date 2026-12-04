@@ -5,10 +5,12 @@ const renderPasswordChangedEmail = require("./templates/password-changed");
 const renderPasskeyChangedEmail = require("./templates/passkey-changed");
 const renderMfaChangedEmail = require("./templates/mfa-changed");
 const renderAccountDeletedEmail = require("./templates/account-deleted");
+const renderCompanyInvitationEmail = require("./templates/company-invitation");
 
 const templates = {
   "account-deleted": renderAccountDeletedEmail,
   "auth-code": renderAuthCodeEmail,
+  "company-invitation": renderCompanyInvitationEmail,
   "new-device": renderNewDeviceEmail,
   "password-changed": renderPasswordChangedEmail,
   "passkey-changed": renderPasskeyChangedEmail,

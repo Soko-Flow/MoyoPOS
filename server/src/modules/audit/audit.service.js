@@ -35,9 +35,10 @@ async function writeAudit(
   });
 }
 
-async function listAuditLogs(companyId, { page, limit }) {
+/** `actorUserId` limits the list to one person's actions (their own activity). */
+async function listAuditLogs(companyId, { page, limit, actorUserId }) {
   const prisma = getPrisma();
-  const where = { companyId };
+  const where = { companyId, ...(actorUserId && { actorUserId }) };
   const [rows, total] = await prisma.$transaction([
     prisma.auditLog.findMany({
       where,

@@ -9,6 +9,10 @@ import type {
   Establishment,
   EstablishmentInput,
   EstablishmentUpdate,
+  Invitation,
+  InvitationInput,
+  Member,
+  MemberUpdate,
   PageMeta,
 } from "./types";
 import type { CreateBusinessValues } from "@/lib/business";
@@ -57,6 +61,50 @@ export const companiesApi = {
         changes,
       )
     ).data.data,
+
+  members: async (id: string): Promise<Member[]> =>
+    (await api.get<ApiEnvelope<Member[]>>(E.members(id))).data.data,
+
+  updateMember: async (
+    id: string,
+    memberId: string,
+    changes: MemberUpdate,
+  ): Promise<Member> =>
+    (await api.patch<ApiEnvelope<Member>>(E.member(id, memberId), changes)).data
+      .data,
+
+  /** Deletes the member, and their account when this was their only business. */
+  removeMember: async (id: string, memberId: string): Promise<void> => {
+    await api.delete(E.member(id, memberId));
+  },
+
+  invitations: async (id: string): Promise<Invitation[]> =>
+    (await api.get<ApiEnvelope<Invitation[]>>(E.invitations(id))).data.data,
+
+  invite: async (
+    id: string,
+    values: InvitationInput,
+  ): Promise<Invitation & { emailQueued: boolean }> =>
+    (
+      await api.post<ApiEnvelope<Invitation & { emailQueued: boolean }>>(
+        E.invitations(id),
+        values,
+      )
+    ).data.data,
+
+  resendInvitation: async (
+    id: string,
+    invitationId: string,
+  ): Promise<Invitation & { emailQueued: boolean }> =>
+    (
+      await api.post<ApiEnvelope<Invitation & { emailQueued: boolean }>>(
+        `${E.invitation(id, invitationId)}/resend`,
+      )
+    ).data.data,
+
+  cancelInvitation: async (id: string, invitationId: string): Promise<void> => {
+    await api.delete(E.invitation(id, invitationId));
+  },
 
   auditLogs: async (
     id: string,

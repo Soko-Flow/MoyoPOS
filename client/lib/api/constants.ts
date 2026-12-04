@@ -69,5 +69,12 @@ export const ENDPOINTS = {
       `/companies/${encodeURIComponent(id)}/establishments/${encodeURIComponent(establishmentId)}`,
     auditLogs: (id: string) =>
       `/companies/${encodeURIComponent(id)}/audit-logs`,
+    members: (id: string) => `/companies/${encodeURIComponent(id)}/members`,
+    member: (id: string, memberId: string) =>
+      `/companies/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`,
+    invitations: (id: string) =>
+      `/companies/${encodeURIComponent(id)}/invitations`,
+    invitation: (id: string, invitationId: string) =>
+      `/companies/${encodeURIComponent(id)}/invitations/${encodeURIComponent(invitationId)}`,
   },
 } as const;

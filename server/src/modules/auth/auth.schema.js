@@ -17,7 +17,8 @@ const device = z
   .object({
     id: z.string().uuid("Invalid device id"),
     name: text(100),
-    platform: z.enum(["windows", "macos", "linux"]),
+    // "web": the staff pages on the website (moyopos.com).
+    platform: z.enum(["windows", "macos", "linux", "web"]),
     appVersion: optionalText(30),
   })
   .strict();

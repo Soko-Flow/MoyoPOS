@@ -8,6 +8,7 @@ const nav = [
   { href: "/features/", label: "Features" },
   { href: "/download/", label: "Download" },
   { href: "/legal/support/", label: "Support" },
+  { href: "/staff/", label: "Staff sign-in" },
 ];
 
 const legal = [

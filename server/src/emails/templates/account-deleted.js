@@ -4,13 +4,16 @@ const { escapeHtml, renderLayout, LINKS } = require("../layout");
 
 const variablesSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  by: z.enum(["self", "admin"]),
+  by: z.enum(["self", "admin", "company"]),
   time: z.string().min(1).max(100),
+  company: z.string().trim().min(1).max(120).optional(),
 });
 
 const copy = {
-  self: "Your Moyo account was deleted at your request.",
-  admin: "Your Moyo account was deleted by a Moyo administrator.",
+  self: () => "Your Moyo account was deleted at your request.",
+  admin: () => "Your Moyo account was deleted by a Moyo administrator.",
+  company: (v) =>
+    `${v.company ?? "The business you worked for"} removed you from its team. Your Moyo account was only used there, so it was deleted.`,
 };
 
 const support = LINKS.find((link) => link.label === "Contact support");
@@ -21,7 +24,7 @@ function renderAccountDeletedEmail(payload) {
     throw new UnrecoverableError("Invalid account-deleted email payload");
   }
   const v = parsed.data;
-  const message = copy[v.by];
+  const message = copy[v.by](v);
   const detail =
     "Your profile, sign-in methods and devices were removed. This can't be undone.";
 

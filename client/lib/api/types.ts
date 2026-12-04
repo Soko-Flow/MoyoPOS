@@ -219,12 +219,42 @@ export type Company = {
   permissions: CompanyPermission[];
 };
 
+export type CompanyRole =
+  | "OWNER"
+  | "MANAGER"
+  | "SUPERVISOR"
+  | "CASHIER"
+  | "ATTENDANT"
+  | "STOCKIST"
+  | "ACCOUNTANT"
+  | "RECEPTIONIST"
+  | "KITCHEN_STAFF"
+  | "AUDITOR";
+
 export type CompanyPermission =
   | "company.view"
   | "company.settings"
   | "establishments.manage"
   | "members.manage"
-  | "audit.view";
+  | "audit.view"
+  | "products.view"
+  | "products.manage"
+  | "stock.view"
+  | "stock.manage"
+  | "stock.transfer"
+  | "sales.create"
+  | "sales.view"
+  | "sales.void"
+  | "sales.refund"
+  | "tills.open"
+  | "tills.manage"
+  | "orders.create"
+  | "orders.prepare"
+  | "stays.manage"
+  | "stays.charge"
+  | "reports.view"
+  | "payments.view"
+  | "exports.create";
 
 export type CompanyUpdate = Partial<{
   name: string;
@@ -243,10 +273,8 @@ export type Establishment = {
   city: string | null;
   address: string | null;
   phone: string | null;
-  /** Found from the address by the server; null when the lookup found nothing. */
   latitude: number | null;
   longitude: number | null;
-  /** ADDRESS: from the street address. CITY: only the city centre. */
   geoPrecision: "ADDRESS" | "CITY" | null;
   isActive: boolean;
   createdAt: string;
@@ -270,6 +298,74 @@ export type EstablishmentUpdate = Partial<{
   phone: string;
   isActive: boolean;
 }>;
+
+export type MemberLocation = { id: string; name: string };
+
+export type Member = {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: CompanyRole;
+  status: "ACTIVE" | "INVITED" | "DISABLED";
+  /** true: every location, including ones added later. */
+  allEstablishments: boolean;
+  establishments: MemberLocation[];
+  hasPin: boolean;
+  joinedAt: string | null;
+  createdAt: string;
+};
+
+export type MyMembership = Member & { pinUpdatedAt: string | null };
+
+export type MemberUpdate = Partial<{
+  role: CompanyRole;
+  allEstablishments: boolean;
+  establishmentIds: string[];
+}>;
+
+export type InvitationInput = {
+  email: string;
+  role: CompanyRole;
+  /** Leave `establishmentIds` empty when true. */
+  allEstablishments: boolean;
+  establishmentIds: string[];
+};
+
+export type Invitation = {
+  id: string;
+  email: string;
+  role: CompanyRole;
+  allEstablishments: boolean;
+  establishments: MemberLocation[];
+  invitedBy: { id: string; name: string } | null;
+  sendCount: number;
+  sentAt: string;
+  expiresAt: string;
+  expired: boolean;
+  createdAt: string;
+};
+
+/** What the invitation page on the website shows. */
+export type InvitationLookup = {
+  email: string;
+  company: { name: string; businessType: BusinessType; city: string };
+  role: CompanyRole;
+  allEstablishments: boolean;
+  establishments: string[];
+  invitedBy: string | null;
+  expiresAt: string;
+  /** NEW: sign up on the page. EXISTING: sign in, then join. */
+  account: "NEW" | "EXISTING";
+};
+
+export type InvitationAcceptInput = {
+  name: string;
+  phone?: string;
+  password: string;
+  pin: string;
+};
 
 export type AuditChange = { from: unknown; to: unknown };
 

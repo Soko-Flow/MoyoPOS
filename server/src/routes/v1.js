@@ -15,5 +15,9 @@ router.use(
   "/companies",
   require("../modules/companies/routes/companies.routes"),
 );
+router.use(
+  "/invitations",
+  require("../modules/companies/routes/invitations.routes"),
+);
 
 module.exports = router;

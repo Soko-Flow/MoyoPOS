@@ -11,7 +11,9 @@ const {
   ensureNotSoleOwner,
 } = require("../../companies/validation/company.roles");
 
-async function queueDeletedEmail(user, by, now) {
+const EMAIL_BY = { SELF: "self", ADMIN: "admin", COMPANY: "company" };
+
+async function queueDeletedEmail(user, by, now, company) {
   try {
     await enqueue(
       "email",
@@ -19,7 +21,12 @@ async function queueDeletedEmail(user, by, now) {
       {
         template: "account-deleted",
         to: user.email,
-        variables: { name: user.name, by, time: formatTime(now) },
+        variables: {
+          name: user.name,
+          by,
+          time: formatTime(now),
+          ...(company && { company }),
+        },
       },
       { removeOnComplete: true, removeOnFail: true },
     );
@@ -31,7 +38,7 @@ async function queueDeletedEmail(user, by, now) {
 
 async function deleteAccount(
   userId,
-  { by = "SELF", actorUserId = null, reason, inTransaction } = {},
+  { by = "SELF", actorUserId = null, reason, companyName, inTransaction } = {},
   context = {},
 ) {
   const now = new Date();
@@ -63,11 +70,10 @@ async function deleteAccount(
   });
 
   logger.info({ userId, by, actorUserId }, "Account deleted");
-  await queueDeletedEmail(user, by === "SELF" ? "self" : "admin", now);
+  await queueDeletedEmail(user, EMAIL_BY[by] ?? "admin", now, companyName);
   return { deleted: true };
 }
 
-/** Updates the signed-in user's own profile; returns the same shape as GET /me. */
 async function updateProfile(userId, { name }) {
   const prisma = getPrisma();
   const found = await prisma.user.findUnique({
