@@ -39,11 +39,33 @@ const planSelect = {
   createdBy: { select: { id: true, name: true } },
 };
 
+function toData({ monthlyPrice, yearlyPrice, ...rest }) {
+  return {
+    ...rest,
+    ...(monthlyPrice !== undefined && { monthlyPriceCents: monthlyPrice }),
+    ...(yearlyPrice !== undefined && { yearlyPriceCents: yearlyPrice }),
+  };
+}
+
+const dollarsOrNone = (cents) =>
+  cents === null || cents === undefined ? "none" : `${cents / 100} USD`;
+
 const toAdminPlan = (plan) => ({
-  ...plan,
+  id: plan.id,
+  key: plan.key,
+  name: plan.name,
+  description: plan.description,
   monthlyPrice: price(plan.monthlyPriceCents),
   yearlyPrice: price(plan.yearlyPriceCents),
+  trialDays: plan.trialDays,
   limits: resolveLimits(plan.limits),
+  status: plan.status,
+  isPublic: plan.isPublic,
+  highlighted: plan.highlighted,
+  sortOrder: plan.sortOrder,
+  createdBy: plan.createdBy,
+  createdAt: plan.createdAt,
+  updatedAt: plan.updatedAt,
 });
 
 const eventFor = (admin, planId, context) => ({
@@ -109,7 +131,7 @@ async function create(admin, body, context) {
   try {
     plan = await getPrisma().$transaction(async (tx) => {
       const created = await tx.plan.create({
-        data: { ...body, createdById: admin.id },
+        data: { ...toData(body), createdById: admin.id },
         select: planSelect,
       });
       await writeAudit(
@@ -145,7 +167,8 @@ async function create(admin, body, context) {
 }
 
 async function update(admin, id, body, context) {
-  const { approvalId, ...input } = body;
+  const { approvalId, ...fields } = body;
+  const input = toData(fields);
   const prisma = getPrisma();
   const current = await findPlan(prisma, id);
 
@@ -166,6 +189,27 @@ async function update(admin, id, body, context) {
     updatedAt: current.updatedAt.toISOString(),
     changes: input,
   };
+  if (priceChanged) {
+    const monthly = data.monthlyPriceCents ?? current.monthlyPriceCents;
+    const yearly =
+      data.yearlyPriceCents === undefined
+        ? current.yearlyPriceCents
+        : data.yearlyPriceCents;
+    const pending = await approvalStep(
+      admin,
+      body,
+      PRICE_CHANGE,
+      payload,
+      {
+        title: "Change plan price",
+        plan: current.name,
+        monthly: `${dollarsOrNone(current.monthlyPriceCents)} → ${dollarsOrNone(monthly)}`,
+        yearly: `${dollarsOrNone(current.yearlyPriceCents)} → ${dollarsOrNone(yearly)}`,
+      },
+      context,
+    );
+    if (pending) return pending;
+  }
   if (priceChanged) {
     const pending = await approvalStep(
       admin,

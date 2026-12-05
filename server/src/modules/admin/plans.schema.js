@@ -2,7 +2,7 @@ const { z } = require("zod");
 const { idParams, text, uuid } = require("../../utils/validators");
 const { limitsSchema } = require("../plans/plan.limits");
 
-const MAX_PRICE_CENTS = 10_000_000;
+const MAX_PRICE = 100_000;
 
 const key = z
   .string()
@@ -12,13 +12,22 @@ const key = z
     /^[a-z][a-z0-9-]{1,31}$/,
     "Use 2 to 32 lowercase letters, digits or dashes, starting with a letter",
   );
-const cents = z.number().int().min(0).max(MAX_PRICE_CENTS);
+
+const dollars = z
+  .number()
+  .min(0)
+  .max(MAX_PRICE)
+  .refine(
+    (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
+    "Use at most 2 decimals",
+  )
+  .transform((value) => Math.round(value * 100));
 
 const fields = {
   name: text(60),
   description: text(300).nullable(),
-  monthlyPriceCents: cents,
-  yearlyPriceCents: cents.nullable(),
+  monthlyPrice: dollars,
+  yearlyPrice: dollars.nullable(),
   trialDays: z.number().int().min(0).max(90),
   limits: limitsSchema,
   isPublic: z.boolean(),
@@ -38,8 +47,8 @@ exports.createPlan = z.object({
       key,
       name: fields.name,
       description: fields.description.optional(),
-      monthlyPriceCents: fields.monthlyPriceCents,
-      yearlyPriceCents: fields.yearlyPriceCents.optional(),
+      monthlyPrice: fields.monthlyPrice,
+      yearlyPrice: fields.yearlyPrice.optional(),
       trialDays: fields.trialDays.default(0),
       limits: fields.limits.default({}),
       isPublic: fields.isPublic.default(true),

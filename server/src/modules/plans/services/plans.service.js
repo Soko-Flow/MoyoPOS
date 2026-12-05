@@ -6,7 +6,7 @@ const PRICE_CURRENCY = "USD";
 const price = (cents) =>
   cents === null || cents === undefined
     ? null
-    : { amount: cents, currency: PRICE_CURRENCY };
+    : { amount: cents / 100, currency: PRICE_CURRENCY };
 
 function toPublicPlan(plan) {
   return {
