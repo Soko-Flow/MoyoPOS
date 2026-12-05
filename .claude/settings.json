@@ -13,11 +13,11 @@
       "Bash(npm run format:check)"
     ],
     "deny": [
-      // "Edit",
-      // "Write",
-      // "NotebookEdit",
+      "Edit",
+      "Write",
+      "NotebookEdit",
       "Read(./**/.env*)",
-      "Bash(git commit *)",
+      "Bash(git commit *)", 
       "Bash(git push *)",
       "Bash(git add *)",
       "Bash(git reset *)",
