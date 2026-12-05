@@ -205,6 +205,14 @@ const schema = z.object({
     (v) => (v === "" ? undefined : v),
     z.string().trim().min(10).max(300).optional(),
   ),
+  PAWAPAY_ENVIRONMENT: z.enum(["sandbox", "production"]).default("sandbox"),
+  PAWAPAY_API_TOKEN: optionalString,
+  PAWAPAY_SIGNING_KEY_ID: optionalString,
+  PAWAPAY_SIGNING_PRIVATE_KEY: optionalString,
+  PAWAPAY_REQUIRE_SIGNED_CALLBACKS: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
 });
 
 const result = schema.safeParse(process.env);

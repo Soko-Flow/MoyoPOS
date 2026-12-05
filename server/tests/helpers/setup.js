@@ -12,3 +12,6 @@ process.env.R2_SECRET_ACCESS_KEY = "";
 process.env.R2_BUCKET = "";
 process.env.TURNSTILE_SECRET_KEY = "";
 process.env.GEOCODER_URL = "";
+process.env.PAWAPAY_API_TOKEN = "";
+process.env.PAWAPAY_SIGNING_KEY_ID = "";
+process.env.PAWAPAY_SIGNING_PRIVATE_KEY = "";
