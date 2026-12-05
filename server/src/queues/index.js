@@ -37,9 +37,13 @@ function enqueue(key, jobName, data, opts) {
   return getQueue(key).add(jobName, data, opts);
 }
 
+function enqueueBulk(key, jobs) {
+  return getQueue(key).addBulk(jobs);
+}
+
 async function closeQueues() {
   await Promise.all([...queues.values()].map((queue) => queue.close()));
   queues.clear();
 }
 
-module.exports = { getQueue, enqueue, closeQueues };
+module.exports = { getQueue, enqueueBulk, enqueue, closeQueues };

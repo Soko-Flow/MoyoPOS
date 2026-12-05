@@ -1,6 +1,8 @@
 const env = require("../config/env");
 const { verifyTurnstile } = require("../lib/turnstile");
 const { AppError } = require("../errors");
+const { recordEvent } = require("../modules/security/security.service");
+const clientContext = require("../utils/clientContext");
 
 async function requireTurnstile(req, res, next) {
   try {
@@ -22,6 +24,10 @@ async function requireTurnstile(req, res, next) {
       });
     }
     if (!(await verifyTurnstile(token, req.ip))) {
+      await recordEvent("turnstile_fail", {
+        context: clientContext(req),
+        metadata: { path: req.path },
+      });
       throw new AppError("Challenge failed, please try again", {
         statusCode: 403,
         code: "TURNSTILE_FAILED",

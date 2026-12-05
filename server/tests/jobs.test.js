@@ -1,8 +1,26 @@
 require("./helpers/setup");
+process.env.SMTP_HOST = "smtp.test.local";
+process.env.SMTP_FROM_EMAIL = "no-reply@moyo.test";
+process.env.SMTP_USER = "";
+process.env.SMTP_PASSWORD = "";
+
 const { randomUUID } = require("node:crypto");
-const { describe, it } = require("node:test");
+const { describe, it, mock, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
+const nodemailer = require("nodemailer");
 const { UnrecoverableError } = require("bullmq");
+
+const sent = [];
+let smtpReply;
+mock.method(nodemailer, "createTransport", () => ({
+  sendMail: (message) => {
+    sent.push(message);
+    return Promise.resolve(smtpReply(message));
+  },
+  verify: () => Promise.resolve(true),
+  close: () => {},
+}));
+
 const JOB_NAMES = require("../src/queues/jobNames");
 const email = require("../src/jobs/email.job");
 const reports = require("../src/jobs/reports.job");
@@ -15,27 +33,72 @@ const fakeJob = (name, data) => ({
   updateProgress: () => Promise.resolve(),
 });
 
+const authCodeEmail = (overrides = {}) => ({
+  template: "auth-code",
+  purpose: "REGISTER",
+  to: "cashier@shop.com",
+  variables: { name: "Cashier", code: "123456", expiresInMinutes: 5 },
+  ...overrides,
+});
+
 describe("email job", () => {
   const send = email.handlers[JOB_NAMES.EMAIL.SEND];
 
-  it("sends a valid email", async () => {
-    const job = fakeJob(JOB_NAMES.EMAIL.SEND, {
-      template: "verify-email",
-      to: "cashier@shop.com",
+  beforeEach(() => {
+    sent.length = 0;
+    smtpReply = (message) => ({
+      accepted: [message.to],
+      rejected: [],
+      messageId: "<test@moyo>",
     });
-    assert.deepEqual(await send(job), { delivered: true });
   });
 
-  it("rejects an invalid payload without retrying", async () => {
+  it("renders and sends a valid email", async () => {
+    const job = fakeJob(JOB_NAMES.EMAIL.SEND, authCodeEmail());
+
+    assert.deepEqual(await send(job), { delivered: true });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, "cashier@shop.com");
+    assert.equal(sent[0].subject, "Register your Moyo account");
+    assert.match(sent[0].text, /123456/);
+    assert.deepEqual(sent[0].from, {
+      name: "Moyo",
+      address: "no-reply@moyo.test",
+    });
+  });
+
+  it("throws a retryable error when the SMTP server rejects the email", async () => {
+    smtpReply = (message) => ({ accepted: [], rejected: [message.to] });
+    const job = fakeJob(JOB_NAMES.EMAIL.SEND, authCodeEmail());
+
+    await assert.rejects(
+      send(job),
+      (err) =>
+        !(err instanceof UnrecoverableError) &&
+        /did not accept/.test(err.message),
+    );
+  });
+
+  it("rejects an invalid payload without retrying or sending", async () => {
     const job = fakeJob(JOB_NAMES.EMAIL.SEND, { template: "nope" });
     await assert.rejects(send(job), UnrecoverableError);
+    assert.equal(sent.length, 0);
+  });
+
+  it("rejects an unknown template without retrying or sending", async () => {
+    const job = fakeJob(
+      JOB_NAMES.EMAIL.SEND,
+      authCodeEmail({ template: "nope" }),
+    );
+    await assert.rejects(send(job), UnrecoverableError);
+    assert.equal(sent.length, 0);
   });
 
   it("does not leak payload values in the error", async () => {
-    const job = fakeJob(JOB_NAMES.EMAIL.SEND, {
-      template: "verify-email",
-      to: "secret-person",
-    });
+    const job = fakeJob(
+      JOB_NAMES.EMAIL.SEND,
+      authCodeEmail({ to: "secret-person" }),
+    );
     await assert.rejects(
       send(job),
       (err) => !err.message.includes("secret-person"),

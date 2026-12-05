@@ -1,14 +1,15 @@
 const { Router } = require("express");
-const { userLimiter } = require("../middleware/security");
 
 const router = Router();
 
 router.use("/", require("../modules/system/system.routes"));
+router.use("/auth", require("../modules/auth/routes/auth.routes"));
+router.use("/admin", require("../modules/admin/admin.routes"));
 router.use(
-  "/files",
-  //   authenticate,
-  userLimiter,
-  require("../modules/files/files.routes"),
+  "/notifications",
+  require("../modules/notifications/notifications.routes"),
 );
+router.use("/email", require("../modules/marketing/email.routes"));
+router.use("/webhooks", require("../modules/marketing/webhooks.routes"));
 
 module.exports = router;

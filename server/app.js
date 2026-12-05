@@ -14,6 +14,7 @@ const notFound = require("./src/middleware/notFound");
 const errorHandler = require("./src/middleware/errorHandler");
 const { ForbiddenError } = require("./src/errors");
 const { pingRedis } = require("./src/lib/redis");
+const { pingDatabase } = require("./src/lib/database");
 
 const app = express();
 
@@ -31,17 +32,17 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/health", (req, res) => {
   res.json({
     status: "ok",
-    service: "sokoflow-server",
+    service: "moyo-server",
     time: new Date().toISOString(),
   });
 });
 
 app.get("/ready", async (req, res) => {
-  const redis = await pingRedis();
-  const ready = redis !== "down";
+  const [database, redis] = await Promise.all([pingDatabase(), pingRedis()]);
+  const ready = database !== "down" && redis !== "down";
   res.status(ready ? 200 : 503).json({
     status: ready ? "ready" : "not_ready",
-    checks: { redis },
+    checks: { database, redis },
   });
 });
 

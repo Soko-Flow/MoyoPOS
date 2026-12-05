@@ -3,10 +3,13 @@ require("./instrument");
 const Sentry = require("@sentry/node");
 const logger = require("./src/lib/logger");
 const { startWorkers, stopWorkers } = require("./src/workers");
+const { closeMailer } = require("./src/lib/mailer");
 const { registerSchedules } = require("./src/workers/schedules");
 const { closeQueues } = require("./src/queues");
 const { closeRedis } = require("./src/lib/redis");
 const { QUEUES } = require("./src/queues/definitions");
+const { disconnectPrisma } = require("./src/lib/database");
+const { closeMarketingMailer } = require("./src/lib/marketingMailer");
 
 async function main() {
   const handle = startWorkers();
@@ -26,9 +29,10 @@ async function main() {
       setTimeout(() => process.exit(1), 30_000).unref();
       await stopWorkers(handle);
       await closeQueues();
+      await disconnectPrisma();
+      await closeMailer();
+      closeMarketingMailer();
       await closeRedis();
-      await Sentry.close(2000);
-      process.exit(0);
     });
   }
 }

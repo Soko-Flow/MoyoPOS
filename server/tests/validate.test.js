@@ -25,10 +25,9 @@ describe("people fields", () => {
   });
 
   it("enforces the password rules", () => {
-    assert.ok(ok(v.password, "abcdefg1").success);
-    assert.equal(ok(v.password, "short1").success, false);
-    assert.equal(ok(v.password, "onlyletters").success, false);
-    assert.equal(ok(v.password, "12345678").success, false);
+    assert.ok(ok(v.password, "a".repeat(15)).success);
+    assert.equal(ok(v.password, "a".repeat(14)).success, false);
+    assert.equal(ok(v.password, "a".repeat(129)).success, false);
   });
 
   it("accepts 4 to 6 digit PINs only", () => {

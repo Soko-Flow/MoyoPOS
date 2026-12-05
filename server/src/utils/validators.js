@@ -20,10 +20,8 @@ const phone = z
 
 const password = z
   .string()
-  .min(8, "At least 8 characters")
-  .max(128, "At most 128 characters")
-  .regex(/[A-Za-z]/, "Must contain a letter")
-  .regex(/\d/, "Must contain a number");
+  .min(15, "Use at least 15 characters")
+  .max(128, "Use no more than 128 characters");
 
 const pin = z.string().regex(/^\d{4,6}$/, "PIN must be 4 to 6 digits");
 

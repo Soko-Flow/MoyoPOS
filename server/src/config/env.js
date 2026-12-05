@@ -38,7 +38,11 @@ const schema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
-  DATABASE_URL: z.string().url("DATABASE_URL must be a valid URL").optional(),
+  REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+  DATABASE_URL: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().url("DATABASE_URL must be a valid URL").optional(),
+  ),
   SENTRY_DSN: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.string().url().optional(),
@@ -49,12 +53,134 @@ const schema = z.object({
     (v) => (v === "" ? undefined : v),
     z.string().url().optional(),
   ),
-  QUEUE_PREFIX: z.string().min(1).default("sokoflow:bull"),
+  QUEUE_PREFIX: z.string().min(1).default("moyo:bull"),
   R2_ACCOUNT_ID: optionalString,
   R2_ACCESS_KEY_ID: optionalString,
   R2_SECRET_ACCESS_KEY: optionalString,
   R2_BUCKET: optionalString,
   TURNSTILE_SECRET_KEY: optionalString,
+  AUTH_ACCESS_TOKEN_SECRET: optionalString,
+  AUTH_OTP_PEPPER: optionalString,
+  AUTH_ACCESS_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(600),
+  AUTH_REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  AUTH_OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  AUTH_OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  AUTH_TOKEN_ISSUER: z.string().min(1).default("moyo-server"),
+  AUTH_TOKEN_AUDIENCE: z.string().min(1).default("moyo-api"),
+  SMTP_HOST: optionalString,
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  SMTP_USER: optionalString,
+  SMTP_PASSWORD: optionalString,
+  SMTP_FROM_EMAIL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().email().optional(),
+  ),
+  SMTP_FROM_NAME: z.string().trim().min(1).default("Moyo"),
+  AUTH_OTP_RESEND_COOLDOWN_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60),
+  AUTH_PENDING_USER_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  AUTH_SESSION_MAX_DAYS: z.coerce.number().int().positive().default(90),
+  AUTH_MAX_SESSIONS: z.coerce.number().int().positive().default(10),
+  GEOIP_DB_PATH: optionalString,
+  APP_TIMEZONE: z.string().min(1).default("Africa/Kigali"),
+  GOOGLE_CLIENT_ID: optionalString,
+  GOOGLE_CLIENT_SECRET: optionalString,
+  PASSKEY_RP_ID: optionalString,
+  PASSKEY_RP_NAME: z.string().trim().min(1).default("Moyo"),
+  PASSKEY_ORIGINS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim().replace(/\/+$/, ""))
+        .filter(Boolean),
+    ),
+  PASSKEY_CHALLENGE_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(300),
+  AUTH_MAX_PASSKEYS: z.coerce.number().int().positive().default(10),
+  AUTH_MFA_ENCRYPTION_KEY: optionalString,
+  AUTH_MFA_ISSUER: z.string().trim().min(1).default("Moyo"),
+  AUTH_MFA_LOGIN_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  AUTH_REAUTH_MAX_AGE_SECONDS: z.coerce.number().int().positive().default(600),
+  AUTH_APPROVAL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  AUTH_ACTIVITY_DAYS: z.coerce.number().int().positive().default(90),
+  SECURITY_EVENT_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(90, "Keep security events for at least 90 days")
+    .default(365),
+  NOTIFICATION_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
+  NOTIFICATION_UNREAD_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(180),
+  NOTIFICATION_STREAM_MAX_PER_USER: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(5),
+  NOTIFICATION_HEARTBEAT_SECONDS: z.coerce.number().int().min(5).default(25),
+
+  PUBLIC_API_URL: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().url().optional(),
+  ),
+  MARKETING_UNSUBSCRIBE_SECRET: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().min(32, "Use at least 32 characters").optional(),
+  ),
+  SES_SNS_TOPIC_ARN: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z
+      .string()
+      .regex(
+        /^arn:aws[a-z-]*:sns:[a-z0-9-]+:\d{12}:[\w-]{1,256}$/,
+        "Invalid SNS topic ARN",
+      )
+      .optional(),
+  ),
+
+  MARKETING_SMTP_HOST: optionalString,
+  MARKETING_SMTP_PORT: z.coerce.number().int().positive().default(587),
+  MARKETING_SMTP_USER: optionalString,
+  MARKETING_SMTP_PASSWORD: optionalString,
+  MARKETING_FROM_EMAIL: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().email().optional(),
+  ),
+  MARKETING_FROM_NAME: z.string().trim().min(1).default("Moyo"),
+  MARKETING_REPLY_TO: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().email().optional(),
+  ),
+  MARKETING_SES_CONFIGURATION_SET: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/, "Invalid configuration set name")
+      .optional(),
+  ),
+  MARKETING_SEND_RATE: z.coerce.number().int().positive().max(500).default(1),
+  MARKETING_POSTAL_ADDRESS: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().trim().min(10).max(300).optional(),
+  ),
 });
 
 const result = schema.safeParse(process.env);

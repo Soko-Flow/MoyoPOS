@@ -7,6 +7,11 @@ async function registerSchedules() {
     { pattern: "0 2 * * *", tz: "Africa/Kigali" },
     { name: JOB_NAMES.MAINTENANCE.CLEANUP_TOKENS, data: {} },
   );
+  await getQueue("marketing").upsertJobScheduler(
+    "marketing-due-campaigns",
+    { pattern: "* * * * *", tz: "Africa/Kigali" },
+    { name: JOB_NAMES.MARKETING.START_DUE, data: {} },
+  );
 }
 
 module.exports = { registerSchedules };

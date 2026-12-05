@@ -1,0 +1,543 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================= ENUMS ==========================
+
+enum UserStatus {
+  PENDING_EMAIL
+  ACTIVE
+  SUSPENDED
+}
+
+enum RoleType {
+  SYSTEM
+  BUSINESS
+}
+
+enum AuthProvider {
+  GOOGLE
+}
+
+enum SessionAuthMethod {
+  PASSWORD
+  GOOGLE
+  PASSKEY
+}
+
+enum MfaMethodType {
+  EMAIL_OTP
+  AUTHENTICATOR_APP
+}
+
+enum EmailChallengePurpose {
+  EMAIL_VERIFICATION
+  LOGIN_MFA
+  PASSWORD_RESET
+  REAUTHENTICATION
+}
+
+enum WebAuthnChallengePurpose {
+  REGISTRATION
+  AUTHENTICATION
+  REAUTHENTICATION
+}
+
+enum SecurityEventLevel {
+  INFO
+  WARN
+  CRITICAL
+}
+
+enum SecurityEventOutcome {
+  SUCCESS
+  FAILURE
+}
+
+enum NotificationCategory {
+  SECURITY
+  ACCOUNT
+  SYSTEM
+  BUSINESS
+}
+
+enum NotificationChannel {
+  IN_APP
+  DESKTOP
+  EMAIL
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum MarketingStatus {
+  SUBSCRIBED
+  UNSUBSCRIBED
+}
+
+enum MarketingConsentSource {
+  SIGNUP
+  SETTINGS
+  UNSUBSCRIBE_LINK
+  COMPLAINT
+  ADMIN
+}
+
+enum EmailSuppressionReason {
+  HARD_BOUNCE
+  COMPLAINT
+  MANUAL
+}
+
+enum MarketingCampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  CANCELLED
+}
+
+enum MarketingDeliveryStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  BOUNCED
+  COMPLAINED
+  SKIPPED
+  FAILED
+}
+
+// =============================== MODELS ========================
+
+model User {
+  id              String     @id @default(uuid())
+  webauthnUserId  String?    @unique
+  name            String
+  email           String     @unique
+  passwordHash    String?
+  status          UserStatus @default(PENDING_EMAIL)
+  emailVerifiedAt DateTime?
+  roleId          String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  role                    Role?                    @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  oauthAccounts           OAuthAccount[]
+  mfaMethods              UserMfaMethod[]
+  emailChallenges         EmailChallenge[]
+  sessions                AuthSession[]
+  passkeys                Passkey[]
+  recoveryCodes           RecoveryCode[]
+  devices                 UserDevice[]
+  webauthnChallenges      WebAuthnChallenge[]
+  mfaLogins               MfaLogin[]
+  actionApprovals         ActionApproval[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  marketingConsent        MarketingConsent?
+  marketingCampaigns      MarketingCampaign[]
+  marketingDeliveries     MarketingDelivery[]
+  announcements           Announcement[]
+
+  @@index([status, updatedAt])
+  @@index([roleId])
+  @@map("users")
+}
+
+model Passkey {
+  id           String    @id @default(uuid())
+  userId       String
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  deviceName   String?
+  deviceType   String?
+  backedUp     Boolean   @default(false)
+  aaguid       String?
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("passkeys")
+}
+
+model WebAuthnChallenge {
+  id        String                   @id @default(uuid())
+  userId    String?
+  purpose   WebAuthnChallengePurpose
+  challenge String
+  expiresAt DateTime
+  createdAt DateTime                 @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("webauthn_challenges")
+}
+
+model Role {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  name      String
+  type      RoleType
+  isBuiltIn Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  users User[]
+
+  @@map("roles")
+}
+
+model OAuthAccount {
+  id                String       @id @default(uuid())
+  userId            String
+  provider          AuthProvider
+  providerAccountId String
+  createdAt         DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+model UserMfaMethod {
+  id               String        @id @default(uuid())
+  userId           String
+  type             MfaMethodType
+  secretCiphertext String?
+  lastUsedStep     Int?
+  verifiedAt       DateTime?
+  disabledAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@map("user_mfa_methods")
+}
+
+model EmailChallenge {
+  id         String                @id @default(uuid())
+  userId     String
+  purpose    EmailChallengePurpose
+  verifier   String                @unique
+  attempts   Int                   @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime              @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+  @@index([expiresAt])
+  @@map("email_challenges")
+}
+
+model RecoveryCode {
+  id        String    @id @default(uuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+  @@map("recovery_codes")
+}
+
+model AuthSession {
+  id              String            @id @default(uuid())
+  userId          String
+  authMethod      SessionAuthMethod
+  deviceName      String?
+  deviceId        String?
+  ipAddress       String?
+  userAgent       String?
+  country         String?
+  city            String?
+  mfaVerifiedAt   DateTime?
+  authenticatedAt DateTime          @default(now())
+  lastSeenAt      DateTime          @default(now())
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  revokeReason    String?
+  createdAt       DateTime          @default(now())
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+  device        UserDevice?    @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@index([revokedAt])
+  @@index([deviceId])
+  @@map("auth_sessions")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid())
+  sessionId  String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  session AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, expiresAt])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model UserDevice {
+  id           String   @id @default(uuid())
+  userId       String
+  deviceIdHash String
+  name         String
+  platform     String
+  appVersion   String?
+  firstSeenAt  DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions AuthSession[]
+
+  @@unique([userId, deviceIdHash])
+  @@map("user_devices")
+}
+
+model MfaLogin {
+  id         String            @id @default(uuid())
+  userId     String
+  tokenHash  String            @unique
+  authMethod SessionAuthMethod
+  attempts   Int               @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime          @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("mfa_logins")
+}
+
+model SecurityEvent {
+  id          String               @id @default(uuid())
+  seq         BigInt               @unique @default(autoincrement())
+  event       String
+  level       SecurityEventLevel
+  outcome     SecurityEventOutcome
+  userId      String?
+  actorUserId String?
+  sessionId   String?
+  deviceId    String?
+  deviceName  String?
+  subjectHash String?
+  ipAddress   String?
+  userAgent   String?
+  country     String?
+  city        String?
+  requestId   String?
+  targetType  String?
+  targetId    String?
+  metadata    Json?
+  occurredAt  DateTime             @default(now())
+  prevHash    String?
+  hash        String?
+
+  @@index([userId, occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([event, occurredAt])
+  @@index([subjectHash, occurredAt])
+  @@index([occurredAt])
+  @@map("security_events")
+}
+
+model ActionApproval {
+  id           String    @id @default(uuid())
+  userId       String
+  sessionId    String
+  action       String
+  payloadHash  String
+  summary      Json
+  challenge    String?
+  attempts     Int       @default(0)
+  expiresAt    DateTime
+  approvedAt   DateTime?
+  approvedWith String?
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("action_approvals")
+}
+
+model Notification {
+  id        String               @id @default(uuid())
+  seq       BigInt               @unique @default(autoincrement())
+  userId    String
+  type      String
+  category  NotificationCategory
+  priority  NotificationPriority @default(NORMAL)
+  title     String
+  body      String
+  link      String?
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime             @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, seq])
+  @@index([userId, readAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId    String
+  category  NotificationCategory
+  channel   NotificationChannel
+  enabled   Boolean
+  updatedAt DateTime             @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, category, channel])
+  @@map("notification_preferences")
+}
+
+model MarketingConsent {
+  userId    String                 @id
+  status    MarketingStatus
+  source    MarketingConsentSource
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("marketing_consents")
+}
+
+model MarketingConsentEvent {
+  id         String                 @id @default(uuid())
+  userId     String
+  emailHash  String
+  status     MarketingStatus
+  source     MarketingConsentSource
+  wording    String?
+  ipAddress  String?
+  userAgent  String?
+  occurredAt DateTime               @default(now())
+
+  @@index([userId, occurredAt])
+  @@index([emailHash])
+  @@map("marketing_consent_events")
+}
+
+model EmailSuppression {
+  emailHash String                 @id
+  reason    EmailSuppressionReason
+  detail    String?
+  createdAt DateTime               @default(now())
+
+  @@map("email_suppressions")
+}
+
+model MarketingCampaign {
+  id              String                  @id @default(uuid())
+  name            String
+  subject         String
+  preheader       String?
+  bodyMarkdown    String
+  status          MarketingCampaignStatus @default(DRAFT)
+  scheduledAt     DateTime?
+  startedAt       DateTime?
+  audienceReadyAt DateTime?
+  sentAt          DateTime?
+  cancelledAt     DateTime?
+  createdById     String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  createdBy  User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries MarketingDelivery[]
+
+  @@index([status, scheduledAt])
+  @@index([createdById])
+  @@map("marketing_campaigns")
+}
+
+model MarketingDelivery {
+  id           String                  @id @default(uuid())
+  campaignId   String
+  userId       String?
+  emailHash    String
+  status       MarketingDeliveryStatus @default(QUEUED)
+  sesMessageId String?                 @unique
+  error        String?
+  sentAt       DateTime?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  campaign MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, userId])
+  @@index([campaignId, status])
+  @@index([userId])
+  @@map("marketing_deliveries")
+}
+
+enum AnnouncementAudience {
+  ALL
+  SELF
+}
+
+enum AnnouncementStatus {
+  SENDING
+  SENT
+}
+
+model Announcement {
+  id          String               @id @default(uuid())
+  title       String
+  body        String
+  link        String?
+  audience    AnnouncementAudience
+  status      AnnouncementStatus   @default(SENDING)
+  cursor      String?
+  recipients  Int                  @default(0)
+  createdById String?
+  createdAt   DateTime             @default(now())
+  completedAt DateTime?
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("announcements")
+}

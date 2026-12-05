@@ -10,7 +10,7 @@ describe("versioned routing", () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.data.version, "v1");
-    assert.equal(res.body.data.name, "SokoFlow API");
+    assert.equal(res.body.data.name, "Moyo API");
   });
 
   it("returns NOT_FOUND for an unknown version", async () => {

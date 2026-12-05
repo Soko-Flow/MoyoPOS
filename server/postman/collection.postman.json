@@ -1,0 +1,4249 @@
+{
+  "info": {
+    "name": "Moyo API",
+    "description": "Requests for the Moyo server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\n\n`deviceId` is generated on the first Verify Email or Login and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    }
+  ],
+  "item": [
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status is ok\", () => pm.expect(pm.response.json().status).to.eql(\"ok\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ready",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test(\"reports database and redis checks\", () => {",
+                  "  pm.expect(body.checks).to.have.property(\"database\");",
+                  "  pm.expect(body.checks).to.have.property(\"redis\");",
+                  "});",
+                  "pm.test(\"200 when ready, 503 otherwise\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(body.status === \"ready\" ? 200 : 503);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ready",
+              "host": ["{{baseUrl}}"],
+              "path": ["ready"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "API Info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"version is v1\", () => pm.expect(pm.response.json().data.version).to.eql(\"v1\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", ""]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth – Sign up",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 Accepted\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{registerName}}\",\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\",\n  \"marketingOptIn\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "register"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Resend Code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 Accepted\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registerEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/resend-code",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "resend-code"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Verify Email",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"deviceId\")) {",
+                  "  pm.environment.set(\"deviceId\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { tokens, session } = pm.response.json().data;",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "  pm.environment.set(\"sessionId\", session.id);",
+                  "  pm.environment.unset(\"verificationCode\");",
+                  "  pm.test(\"no-store cache header\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"code\": \"{{verificationCode}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/verify-email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "verify-email"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth – Sign in",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"deviceId\")) {",
+                  "  pm.environment.set(\"deviceId\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('no-store cache header', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "  if (data.mfaRequired) {",
+                  "    pm.environment.set('mfaToken', data.mfaToken);",
+                  "    pm.environment.set('mfaCode', '');",
+                  "    pm.test('2FA methods listed', () => pm.expect(data.methods).to.be.an('array').that.is.not.empty);",
+                  "    console.log('2FA required. Methods:', data.methods.join(', '), data.emailCodeSent ? '(email code sent)' : '');",
+                  "  } else {",
+                  "    pm.environment.set('accessToken', data.tokens.accessToken);",
+                  "    pm.environment.set('refreshToken', data.tokens.refreshToken);",
+                  "    pm.environment.set('sessionId', data.session.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login (new device)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "// Tokens are not saved: this simulates another computer.",
+                  "// After the first device, a new-device email should arrive."
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"password\": \"{{registerPassword}}\",\n  \"device\": {\n    \"id\": \"{{$guid}}\",\n    \"name\": \"Postman second device\",\n    \"platform\": \"linux\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { tokens } = pm.response.json().data;",
+                  "  const sent = JSON.parse(pm.request.body.raw.replace(/{{refreshToken}}/g, pm.environment.get(\"refreshToken\"))).refreshToken;",
+                  "  pm.test(\"refresh token rotated\", () => pm.expect(tokens.refreshToken).to.not.eql(sent));",
+                  "  pm.environment.set(\"accessToken\", tokens.accessToken);",
+                  "  pm.environment.set(\"refreshToken\", tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "refresh"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) {",
+                  "  [\"accessToken\", \"refreshToken\", \"sessionId\"].forEach((k) => pm.environment.unset(k));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "logout"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Forgot Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 Accepted\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registerEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/forgot-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "forgot-password"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reset Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.environment.set(\"registerPassword\", pm.environment.get(\"newPassword\"));",
+                  "  [\"resetCode\", \"accessToken\", \"refreshToken\", \"sessionId\"].forEach((k) => pm.environment.unset(k));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registerEmail}}\",\n  \"code\": \"{{resetCode}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reset-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "reset-password"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth – Google",
+      "description": "Requests for the Moyo server.\n\nSign-up: Register → set `verificationCode` from the email → Verify Email. Verify Email signs you in and saves the tokens.\nSign-in: Login saves `accessToken`, `refreshToken` and `sessionId`. Refresh rotates them. A used refresh token sent again revokes the session.\nGoogle: Google – Start → sign in in a browser → paste the redirect URL into `googleCode` → Google Sign-In. Creates the account on first use, or links it to an existing account with the same email.\n\n`deviceId` is generated on the first Verify Email, Login or Google Sign-In and reused, like the Electron app. \"Login (new device)\" uses a fresh id each time, so it triggers the new-device email.\n\nRegister and Resend Code send `X-Turnstile-Token: {{turnstileToken}}`. Leave it empty when the server has no TURNSTILE_SECRET_KEY outside production.",
+      "item": [
+        {
+          "name": "Google – Start",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const CryptoJS = require(\"crypto-js\");",
+                  "const b64url = (wa) => CryptoJS.enc.Base64.stringify(wa).replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\");",
+                  "",
+                  "const clientId = pm.environment.get(\"googleClientId\");",
+                  "if (!clientId) throw new Error(\"Set googleClientId in the environment first\");",
+                  "",
+                  "const verifier = b64url(CryptoJS.lib.WordArray.random(32));",
+                  "const challenge = b64url(CryptoJS.SHA256(verifier));",
+                  "",
+                  "const params = {",
+                  "  client_id: clientId,",
+                  "  redirect_uri: pm.environment.get(\"googleRedirectUri\"),",
+                  "  response_type: \"code\",",
+                  "  scope: \"openid email profile\",",
+                  "  code_challenge: challenge,",
+                  "  code_challenge_method: \"S256\",",
+                  "  prompt: \"select_account\"",
+                  "};",
+                  "const query = Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join(\"&\");",
+                  "const url = `https://accounts.google.com/o/oauth2/v2/auth?${query}`;",
+                  "",
+                  "pm.environment.set(\"googleCodeVerifier\", verifier);",
+                  "pm.environment.set(\"googleCode\", \"\");",
+                  "pm.environment.set(\"googleAuthUrl\", url);",
+                  "console.log(\"Open this URL in a browser:\", url);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const url = pm.environment.get(\"googleAuthUrl\");",
+                  "pm.visualizer.set(`<p>Open this URL in a browser, sign in, then copy the redirect URL into <code>googleCode</code>:</p><textarea style=\"width:100%;height:120px\" readonly>{{url}}</textarea>`, { url });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Calls /health only so the scripts run. The output is the Google sign-in URL (Visualize tab, Console, or `googleAuthUrl`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Google Sign-In",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"deviceId\")) {",
+                  "  pm.environment.set(\"deviceId\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "}",
+                  "",
+                  "let raw = (pm.environment.get(\"googleCode\") || \"\").trim();",
+                  "if (!raw) throw new Error(\"Paste the redirect URL (or the code) into googleCode first\");",
+                  "const match = raw.match(/[?&]code=([^&#]+)/);",
+                  "if (match) raw = match[1];",
+                  "pm.variables.set(\"googleCodeValue\", decodeURIComponent(raw));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('googleCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test('isNewUser is a boolean', () => pm.expect(data.isNewUser).to.be.a('boolean'));",
+                  "  pm.test('no-store cache header', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "  if (data.mfaRequired) {",
+                  "    pm.environment.set('mfaToken', data.mfaToken);",
+                  "    pm.environment.set('mfaCode', '');",
+                  "    console.log('2FA required. Methods:', data.methods.join(', '), data.emailCodeSent ? '(email code sent)' : '');",
+                  "  } else {",
+                  "    pm.environment.set('accessToken', data.tokens.accessToken);",
+                  "    pm.environment.set('refreshToken', data.tokens.refreshToken);",
+                  "    pm.environment.set('sessionId', data.session.id);",
+                  "    console.log('isNewUser:', data.isNewUser);",
+                  "  }",
+                  "} else {",
+                  "  console.log('Google sign-in failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{googleCodeValue}}\",\n  \"codeVerifier\": \"{{googleCodeVerifier}}\",\n  \"redirectUri\": \"{{googleRedirectUri}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/google",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "google"]
+            },
+            "description": "Exchanges the Google code on the server and signs in. The response matches Login, plus `isNewUser`.\n\nErrors: 401 `GOOGLE_AUTH_FAILED` (bad, used or expired code, wrong verifier or redirect URI, client ID mismatch), 403 `GOOGLE_EMAIL_NOT_VERIFIED`, 403 `ACCOUNT_SUSPENDED`, 503 `GOOGLE_NOT_CONFIGURED`, 422 for a malformed body."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Account & Sessions",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is the signed-in user\", () => pm.expect(pm.response.json().data.email).to.eql(pm.environment.get(\"registerEmail\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "me"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List Sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const sessions = pm.response.json().data;",
+                  "  pm.test(\"current session is marked\", () => pm.expect(sessions.some((s) => s.current)).to.be.true);",
+                  "  const other = sessions.find((s) => !s.current);",
+                  "  if (other) pm.environment.set(\"targetSessionId\", other.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sessions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.environment.unset(\"targetSessionId\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sessions/{{targetSessionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sessions", "{{targetSessionId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke Other Sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"returns a count\", () => pm.expect(pm.response.json().data.revoked).to.be.a(\"number\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "sessions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Change Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"returns a count\", () => pm.expect(pm.response.json().data.revokedSessions).to.be.a(\"number\"));",
+                  "  pm.environment.set(\"registerPassword\", pm.environment.get(\"newPassword\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{registerPassword}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/change-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "change-password"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) {",
+                  "  ['accessToken', 'refreshToken', 'sessionId'].forEach((k) => pm.environment.unset(k));",
+                  "} else {",
+                  "  console.log(pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": \"DELETE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/account",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "account"]
+            },
+            "description": "Deletes your account for good: profile, sessions, devices, passkeys, 2FA and Google links. Needs recent auth (403 `REAUTH_REQUIRED`: run a **Re-auth** request first) and `{ \"confirm\": \"DELETE\" }`. Emails a confirmation. A last system admin gets 409 `LAST_ADMIN`."
+          },
+          "response": []
+        },
+        {
+          "name": "Linked Accounts – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/linked-accounts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "linked-accounts"]
+            },
+            "description": "Google accounts linked to the signed-in user."
+          },
+          "response": []
+        },
+        {
+          "name": "Linked Accounts – Link Google",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let raw = (pm.environment.get('googleCode') || '').trim();",
+                  "if (!raw) throw new Error('Run Google – Start, then paste the redirect URL (or the code) into googleCode');",
+                  "const match = raw.match(/[?&]code=([^&#]+)/);",
+                  "if (match) raw = match[1];",
+                  "pm.variables.set('googleCodeValue', decodeURIComponent(raw));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('googleCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{googleCodeValue}}\",\n  \"codeVerifier\": \"{{googleCodeVerifier}}\",\n  \"redirectUri\": \"{{googleRedirectUri}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/linked-accounts/google",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "linked-accounts", "google"]
+            },
+            "description": "Needs recent auth. Run **Google – Start** first, sign in with the Google account to link and paste the redirect URL into `googleCode`. Records `authn_oauth_linked`."
+          },
+          "response": []
+        },
+        {
+          "name": "Linked Accounts – Unlink Google",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/linked-accounts/GOOGLE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "linked-accounts", "GOOGLE"]
+            },
+            "description": "Needs recent auth. Refused when Google is the only way to sign in. Records `authn_oauth_unlinked`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth – Passkeys",
+      "description": "Passkeys need a real authenticator, so these requests use the page on swiftgoma.com and the browser's DevTools.\n\n**Add a passkey** (sign in first, so `accessToken` is set):\n1. Send **Passkey Register – Start**. It saves `passkeyChallengeId` and builds `passkeyBrowserUrl`.\n2. Open a new browser tab, press F12, go to **Network**, and tick **Preserve log**.\n3. Paste `passkeyBrowserUrl` into that tab, click **Continue** and approve with Windows Hello (or your phone).\n4. The tab then fails to reach `127.0.0.1:53682`. That's expected.\n5. In Network, click the failed **passkey** request → **Payload** → **Form Data** → copy the value of `result` (use *view decoded* / *view parsed*). Pasting the URL-encoded form also works.\n6. Paste it into the environment variable `passkeyResult` and send **Passkey Register – Verify** within 5 minutes.\n\n**Sign in with a passkey**: same steps with **Passkey Login – Start** and **Passkey Login – Verify**. Verify saves `accessToken`, `refreshToken` and `sessionId` like Login.\n\nEach challenge works once and expires after 5 minutes. Run Start again for every attempt. If the page shows an error instead of a prompt, check that the server has PASSKEY_RP_ID=swiftgoma.com and PASSKEY_ORIGINS=https://swiftgoma.com.",
+      "item": [
+        {
+          "name": "Passkey Register – Start",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const CryptoJS = require('crypto-js');",
+                  "  const b64url = (wa) => CryptoJS.enc.Base64.stringify(wa).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "  const { challengeId, options } = pm.response.json().data;",
+                  "  const state = b64url(CryptoJS.lib.WordArray.random(32));",
+                  "  const port = Number(pm.environment.get('passkeyPort') || 53682);",
+                  "  const payload = JSON.stringify({ mode: 'create', options, port, state });",
+                  "  const url = pm.environment.get('passkeyPageUrl') + '#' + b64url(CryptoJS.enc.Utf8.parse(payload));",
+                  "  pm.environment.set('passkeyChallengeId', challengeId);",
+                  "  pm.environment.set('passkeyResult', '');",
+                  "  pm.environment.set('passkeyBrowserUrl', url);",
+                  "  console.log('Open in a browser:', url);",
+                  "  pm.visualizer.set('<p>Open this in a browser tab with DevTools → Network (Preserve log) open:</p><textarea style=\"width:100%;height:140px\" readonly>{{url}}</textarea>', { url });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/register/options",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "register", "options"]
+            },
+            "description": "Returns `{ challengeId, options }` for `navigator.credentials.create()`. Requires sign-in. 409 `PASSKEY_LIMIT` at 10 passkeys, 503 `PASSKEYS_NOT_CONFIGURED` without PASSKEY_* env vars."
+          },
+          "response": []
+        },
+        {
+          "name": "Passkey Register – Verify",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let raw = (pm.environment.get('passkeyResult') || '').trim();",
+                  "if (!raw) throw new Error('Paste the result value from DevTools into passkeyResult first');",
+                  "if (raw.startsWith('%7B')) raw = decodeURIComponent(raw.replace(/\\+/g, ' '));",
+                  "const result = JSON.parse(raw);",
+                  "if (!result.ok) throw new Error('The page reported: ' + result.error);",
+                  "pm.variables.set('passkeyResponseJson', JSON.stringify(result.response));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('passkeyResult', '');",
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "  const passkey = pm.response.json().data;",
+                  "  pm.environment.set('passkeyId', passkey.id);",
+                  "  console.log('Passkey added:', passkey);",
+                  "} else {",
+                  "  console.log('Register failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{passkeyChallengeId}}\",\n  \"response\": {{passkeyResponseJson}},\n  \"name\": \"{{passkeyName}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/register/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "register", "verify"]
+            },
+            "description": "Stores the passkey and emails the user (template `passkey-changed`, action `added`). Errors: 400 `PASSKEY_REGISTRATION_FAILED` (used/expired challenge, wrong origin or RP ID, no user verification), 409 `PASSKEY_EXISTS`, 422 malformed body."
+          },
+          "response": []
+        },
+        {
+          "name": "Passkey Login – Start",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const CryptoJS = require('crypto-js');",
+                  "  const b64url = (wa) => CryptoJS.enc.Base64.stringify(wa).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "  const { challengeId, options } = pm.response.json().data;",
+                  "  const state = b64url(CryptoJS.lib.WordArray.random(32));",
+                  "  const port = Number(pm.environment.get('passkeyPort') || 53682);",
+                  "  const payload = JSON.stringify({ mode: 'get', options, port, state });",
+                  "  const url = pm.environment.get('passkeyPageUrl') + '#' + b64url(CryptoJS.enc.Utf8.parse(payload));",
+                  "  pm.environment.set('passkeyChallengeId', challengeId);",
+                  "  pm.environment.set('passkeyResult', '');",
+                  "  pm.environment.set('passkeyBrowserUrl', url);",
+                  "  console.log('Open in a browser:', url);",
+                  "  pm.visualizer.set('<p>Open this in a browser tab with DevTools → Network (Preserve log) open:</p><textarea style=\"width:100%;height:140px\" readonly>{{url}}</textarea>', { url });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/login/options",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "login", "options"]
+            },
+            "description": "Returns `{ challengeId, options }` for `navigator.credentials.get()`. No email needed: the authenticator lists the passkeys it has for swiftgoma.com."
+          },
+          "response": []
+        },
+        {
+          "name": "Passkey Login – Verify",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('deviceId')) {",
+                  "  pm.environment.set('deviceId', pm.variables.replaceIn('{{$guid}}'));",
+                  "}",
+                  "let raw = (pm.environment.get('passkeyResult') || '').trim();",
+                  "if (!raw) throw new Error('Paste the result value from DevTools into passkeyResult first');",
+                  "if (raw.startsWith('%7B')) raw = decodeURIComponent(raw.replace(/\\+/g, ' '));",
+                  "const result = JSON.parse(raw);",
+                  "if (!result.ok) throw new Error('The page reported: ' + result.error);",
+                  "pm.variables.set('passkeyResponseJson', JSON.stringify(result.response));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('passkeyResult', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { tokens, session, user } = pm.response.json().data;",
+                  "  pm.environment.set('accessToken', tokens.accessToken);",
+                  "  pm.environment.set('refreshToken', tokens.refreshToken);",
+                  "  pm.environment.set('sessionId', session.id);",
+                  "  pm.test('no-store cache header', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "  console.log('Signed in as', user.email);",
+                  "} else {",
+                  "  console.log('Passkey sign-in failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{passkeyChallengeId}}\",\n  \"response\": {{passkeyResponseJson}},\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/login/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "login", "verify"]
+            },
+            "description": "Signs in like Login (session `authMethod` PASSKEY). Errors: 401 `PASSKEY_AUTH_FAILED` (used/expired challenge, unknown or removed passkey, bad signature, wrong origin), 403 `ACCOUNT_SUSPENDED`, 422 malformed body."
+          },
+          "response": []
+        },
+        {
+          "name": "List Passkeys",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json().data || [];",
+                  "pm.test('no key material in the response', () => list.forEach((p) => pm.expect(p).to.not.have.property('publicKey')));",
+                  "if (list.length) pm.environment.set('passkeyId', list[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys"]
+            },
+            "description": "Newest first: `id`, `name`, `deviceType`, `synced`, `createdAt`, `lastUsedAt`. Saves the first id as `passkeyId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Passkey",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.environment.set('passkeyId', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/passkeys/{{passkeyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "passkeys", "{{passkeyId}}"]
+            },
+            "description": "Removes the passkey from the account and emails the user (action `removed`). The copy on the device stays: delete it in Windows Settings → Accounts → Passkeys, or it will still be offered at sign-in and fail with 401."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth – Two-factor",
+      "description": "**Sign in with 2FA**: when Login or Google Sign-In returns `mfaRequired`, `mfaToken` is saved. Then:\n- Authenticator: run **TOTP – Generate Code** (or type the code from your phone into `mfaCode` and set `mfaMethod` to `AUTHENTICATOR_APP`).\n- Email: run **2FA – Send Email Code** (skip if Login said the code was sent), then paste the code into `mfaCode`. `mfaMethod` is set to `EMAIL_OTP` for you.\n- Backup code: run **Backup Code – Use Next**.\nThen send **2FA – Verify Sign-in** within 5 minutes. A sign-in allows 5 wrong codes, then you must log in again.\n\n**Turn it on** (signed in): Authenticator – Setup → TOTP – Generate Code → Authenticator – Enable. Or Email 2FA – Send Code → paste code → Email 2FA – Enable. The first method returns 10 backup codes, saved in `mfaBackupCodes`.\n\n**Turn off / new backup codes** need proof: set `mfaMethod` + `mfaCode` with one of the helpers first.\n\nAn authenticator code works once. If you get INVALID_CODE after reusing one, wait for the next 30-second window and generate again.",
+      "item": [
+        {
+          "name": "TOTP – Generate Code (local)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// RFC 6238 (SHA-1, 6 digits, 30 s), computed in Postman from mfaSecret.",
+                  "const CryptoJS = require('crypto-js');",
+                  "const secret = (pm.environment.get('mfaSecret') || '').toUpperCase().replace(/[\\s=]/g, '');",
+                  "if (!secret) throw new Error('Run Authenticator – Setup first (it saves mfaSecret)');",
+                  "const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';",
+                  "let bits = '';",
+                  "for (const c of secret) {",
+                  "  const i = alphabet.indexOf(c);",
+                  "  if (i < 0) throw new Error('mfaSecret is not base32');",
+                  "  bits += i.toString(2).padStart(5, '0');",
+                  "}",
+                  "let keyHex = '';",
+                  "for (let i = 0; i + 8 <= bits.length; i += 8) keyHex += parseInt(bits.slice(i, i + 8), 2).toString(16).padStart(2, '0');",
+                  "const nowSeconds = Math.floor(Date.now() / 1000);",
+                  "const counterHex = Math.floor(nowSeconds / 30).toString(16).padStart(16, '0');",
+                  "const hmac = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(counterHex), CryptoJS.enc.Hex.parse(keyHex)).toString(CryptoJS.enc.Hex);",
+                  "const offset = parseInt(hmac.slice(-1), 16);",
+                  "const binary = parseInt(hmac.substr(offset * 2, 8), 16) & 0x7fffffff;",
+                  "const code = String(binary % 1000000).padStart(6, '0');",
+                  "pm.environment.set('mfaMethod', 'AUTHENTICATOR_APP');",
+                  "pm.environment.set('mfaCode', code);",
+                  "pm.variables.set('totpSecondsLeft', String(30 - (nowSeconds % 30)));",
+                  "console.log('Authenticator code:', code, '- valid for about', 30 - (nowSeconds % 30), 's (plus one 30 s window of drift)');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.visualizer.set('<p style=\"font:16px sans-serif\">Authenticator code: <b style=\"font-size:24px\">{{code}}</b><br>Saved to <code>mfaCode</code>, <code>mfaMethod</code> = AUTHENTICATOR_APP.<br>About {{left}} s left in this window.</p>', { code: pm.environment.get('mfaCode'), left: pm.variables.get('totpSecondsLeft') });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Calls /health only so the script runs. Works out the current authenticator code from `mfaSecret`, like a phone app would, and saves it to `mfaCode`."
+          },
+          "response": []
+        },
+        {
+          "name": "Backup Code – Use Next (local)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const codes = JSON.parse(pm.environment.get('mfaBackupCodes') || '[]');",
+                  "if (!codes.length) throw new Error('No saved backup codes. Turn on a 2FA method or regenerate codes first.');",
+                  "const code = codes.shift();",
+                  "pm.environment.set('mfaBackupCodes', JSON.stringify(codes));",
+                  "pm.environment.set('mfaMethod', 'RECOVERY_CODE');",
+                  "pm.environment.set('mfaCode', code);",
+                  "console.log('Using backup code', code, '-', codes.length, 'left in Postman');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Takes the next code from `mfaBackupCodes`, removes it from the list (each works once), and sets `mfaMethod` = RECOVERY_CODE and `mfaCode`."
+          },
+          "response": []
+        },
+        {
+          "name": "2FA – Send Email Code (sign-in)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "if (pm.response.code === 202) {",
+                  "  pm.environment.set('mfaMethod', 'EMAIL_OTP');",
+                  "  pm.environment.set('mfaCode', '');",
+                  "  const { sent } = pm.response.json().data;",
+                  "  console.log(sent ? 'Email code sent. Paste it into mfaCode.' : 'A code was sent less than 60 s ago. Use that one or wait.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mfaToken\": \"{{mfaToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/challenge/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "challenge", "email"]
+            },
+            "description": "During a 2FA sign-in, emails a 6-digit code. 400 `MFA_METHOD_NOT_ENABLED` if email 2FA is off, 401 `MFA_TOKEN_INVALID` if the sign-in expired."
+          },
+          "response": []
+        },
+        {
+          "name": "2FA – Verify Sign-in",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('deviceId')) {",
+                  "  pm.environment.set('deviceId', pm.variables.replaceIn('{{$guid}}'));",
+                  "}",
+                  "if (!pm.environment.get('mfaToken')) throw new Error('Run Login (or Google Sign-In) first: no mfaToken');",
+                  "if (!pm.environment.get('mfaCode')) throw new Error('Set mfaCode first (TOTP – Generate Code, Backup Code – Use Next, or the code from the email)');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.environment.set('mfaToken', '');",
+                  "  pm.environment.set('accessToken', data.tokens.accessToken);",
+                  "  pm.environment.set('refreshToken', data.tokens.refreshToken);",
+                  "  pm.environment.set('sessionId', data.session.id);",
+                  "  pm.test('no-store cache header', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "  if (data.recoveryCodesRemaining !== undefined) console.log('Backup codes left:', data.recoveryCodesRemaining);",
+                  "} else {",
+                  "  console.log('2FA failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mfaToken\": \"{{mfaToken}}\",\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\",\n  \"device\": {\n    \"id\": \"{{deviceId}}\",\n    \"name\": \"{{deviceName}}\",\n    \"platform\": \"{{devicePlatform}}\",\n    \"appVersion\": \"postman\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/challenge/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "challenge", "verify"]
+            },
+            "description": "Finishes a 2FA sign-in and returns the same response as Login (plus `recoveryCodesRemaining` after a backup code). Errors: 400 `INVALID_CODE`, 401 `MFA_TOKEN_INVALID` (expired, used, or 5 wrong codes), 403 `ACCOUNT_SUSPENDED`."
+          },
+          "response": []
+        },
+        {
+          "name": "2FA – Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa"]
+            },
+            "description": "`{ enabled, authenticatorApp: { enabled, enabledAt }, email: { enabled, enabledAt }, recoveryCodesRemaining }`."
+          },
+          "response": []
+        },
+        {
+          "name": "Authenticator – Setup",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { secret, otpauthUrl } = pm.response.json().data;",
+                  "  pm.environment.set('mfaSecret', secret);",
+                  "  const grouped = secret.match(/.{1,4}/g).join(' ');",
+                  "  pm.visualizer.set('<div style=\"font:15px sans-serif\"><p>Add to an authenticator app with <b>Enter a setup key</b>:</p><p style=\"font:20px monospace\">{{grouped}}</p><p>Or skip the phone: run <b>TOTP – Generate Code</b>, then <b>Authenticator – Enable</b>.</p><p>otpauth URL (the client shows this as a QR code):</p><textarea style=\"width:100%;height:80px\" readonly>{{otpauthUrl}}</textarea></div>', { grouped, otpauthUrl });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/authenticator/setup",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "authenticator", "setup"]
+            },
+            "description": "Creates a new secret (not active until Enable). Saves it to `mfaSecret`. 409 `MFA_ALREADY_ENABLED` if the app is already on."
+          },
+          "response": []
+        },
+        {
+          "name": "Authenticator – Enable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { recoveryCodes } = pm.response.json().data;",
+                  "  if (recoveryCodes) {",
+                  "    pm.environment.set('mfaBackupCodes', JSON.stringify(recoveryCodes));",
+                  "    console.log('Backup codes (shown once, saved to mfaBackupCodes):', recoveryCodes.join('  '));",
+                  "  }",
+                  "} else {",
+                  "  console.log('Enable failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/authenticator/enable",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "authenticator", "enable"]
+            },
+            "description": "Confirms the app with a current code. Returns 10 backup codes if this is the first 2FA method (otherwise `recoveryCodes: null`). Errors: 400 `INVALID_CODE`, 400 `MFA_SETUP_REQUIRED`, 409 `MFA_ALREADY_ENABLED`."
+          },
+          "response": []
+        },
+        {
+          "name": "Email 2FA – Send Code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "if (pm.response.code === 202) {",
+                  "  pm.environment.set('mfaMethod', 'EMAIL_OTP');",
+                  "  pm.environment.set('mfaCode', '');",
+                  "  const { sent } = pm.response.json().data;",
+                  "  console.log(sent ? 'Email code sent. Paste it into mfaCode.' : 'A code was sent less than 60 s ago. Use that one or wait.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/email/code",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "email", "code"]
+            },
+            "description": "Emails a 6-digit code to the signed-in user. Use it to turn email 2FA on, or as proof (`mfaMethod` = EMAIL_OTP) when email 2FA is already on."
+          },
+          "response": []
+        },
+        {
+          "name": "Email 2FA – Enable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { recoveryCodes } = pm.response.json().data;",
+                  "  if (recoveryCodes) {",
+                  "    pm.environment.set('mfaBackupCodes', JSON.stringify(recoveryCodes));",
+                  "    console.log('Backup codes (shown once, saved to mfaBackupCodes):', recoveryCodes.join('  '));",
+                  "  }",
+                  "} else {",
+                  "  console.log('Enable failed:', pm.response.json().error);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/email/enable",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "email", "enable"]
+            },
+            "description": "Turns email 2FA on with the code from Email 2FA – Send Code. Returns backup codes if this is the first 2FA method. Errors: 400 `INVALID_CODE`, 409 `MFA_ALREADY_ENABLED`."
+          },
+          "response": []
+        },
+        {
+          "name": "Authenticator – Disable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  pm.environment.set('mfaSecret', '');",
+                  "  if (!pm.response.json().data.enabled) pm.environment.set('mfaBackupCodes', '[]');",
+                  "  console.log('2FA still on:', pm.response.json().data.enabled);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/authenticator/disable",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "authenticator", "disable"]
+            },
+            "description": "Needs proof: `mfaMethod` + `mfaCode` from any enabled method or a backup code. If this was the last method, 2FA is off and backup codes are deleted. Errors: 400 `INVALID_CODE`, 400 `MFA_METHOD_NOT_ENABLED`."
+          },
+          "response": []
+        },
+        {
+          "name": "Email 2FA – Disable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  if (!pm.response.json().data.enabled) pm.environment.set('mfaBackupCodes', '[]');",
+                  "  console.log('2FA still on:', pm.response.json().data.enabled);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/email/disable",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "email", "disable"]
+            },
+            "description": "Same rules as Authenticator – Disable, for email codes."
+          },
+          "response": []
+        },
+        {
+          "name": "Backup Codes – Regenerate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const { recoveryCodes } = pm.response.json().data;",
+                  "  pm.environment.set('mfaBackupCodes', JSON.stringify(recoveryCodes));",
+                  "  pm.test('10 new codes', () => pm.expect(recoveryCodes).to.have.length(10));",
+                  "  console.log('New backup codes (old ones no longer work):', recoveryCodes.join('  '));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/mfa/recovery-codes",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "mfa", "recovery-codes"]
+            },
+            "description": "Replaces all backup codes after proof (`mfaMethod` + `mfaCode`). 400 `MFA_NOT_ENABLED` when 2FA is off."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Security – Re-auth & Activity",
+      "description": "Sensitive changes need a session that proved the user recently (`AUTH_REAUTH_MAX_AGE_SECONDS`, 10 minutes). A fresh sign-in counts.\n\nGuarded routes: Passkey Register – Start, Delete Passkey, Authenticator – Setup, Email 2FA – Enable and Revoke Other Sessions. When the session is too old they return 403 `REAUTH_REQUIRED` with `details: { maxAgeSeconds, methods }`. Confirm with one of the Re-auth requests below, then send the original request again.\n\n**Activity** lists the user's own security events from the last 90 days.",
+      "item": [
+        {
+          "name": "Re-auth – Methods",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reauth",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "reauth"]
+            },
+            "description": "`{ methods }`: the ways this user can confirm it's them, strongest first. `PASSKEY`, `AUTHENTICATOR_APP`, `PASSWORD` (if the account has one), `EMAIL_OTP` (always), `RECOVERY_CODE` (while backup codes are left)."
+          },
+          "response": []
+        },
+        {
+          "name": "Re-auth – Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) console.log('Confirmed until', pm.response.json().data.expiresAt);",
+                  "else console.log(pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"PASSWORD\",\n  \"password\": \"{{registerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reauth",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "reauth"]
+            },
+            "description": "Confirms with the current password. Wrong password → 400 `INVALID_PASSWORD`. Returns `{ authenticatedAt, expiresAt }`."
+          },
+          "response": []
+        },
+        {
+          "name": "Re-auth – Send Email Code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "pm.environment.set('mfaMethod', 'EMAIL_OTP');",
+                  "console.log('Code sent:', pm.response.json().data.sent, '(false = sent less than 60 s ago)');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reauth/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "reauth", "email"]
+            },
+            "description": "Emails a 6-digit code (`auth-code`, purpose `REAUTH`). Works for every account, including Google-only ones. Sets `mfaMethod` to `EMAIL_OTP`: put the code in `mfaCode` and send **Re-auth – Code**."
+          },
+          "response": []
+        },
+        {
+          "name": "Re-auth – Code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) console.log('Confirmed until', pm.response.json().data.expiresAt);",
+                  "else console.log(pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"{{mfaMethod}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reauth",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "reauth"]
+            },
+            "description": "`mfaMethod` is `EMAIL_OTP` (code from **Re-auth – Send Email Code**), `AUTHENTICATOR_APP` (run **TOTP – Generate Code** first) or `RECOVERY_CODE` (uses up a backup code). Failures → 400 `INVALID_CODE`."
+          },
+          "response": []
+        },
+        {
+          "name": "Re-auth – Passkey Start",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const CryptoJS = require('crypto-js');",
+                  "  const b64url = (wa) => CryptoJS.enc.Base64.stringify(wa).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "  const { challengeId, options } = pm.response.json().data;",
+                  "  const state = b64url(CryptoJS.lib.WordArray.random(32));",
+                  "  const port = Number(pm.environment.get('passkeyPort') || 53682);",
+                  "  const payload = JSON.stringify({ mode: 'get', options, port, state });",
+                  "  const url = pm.environment.get('passkeyPageUrl') + '#' + b64url(CryptoJS.enc.Utf8.parse(payload));",
+                  "  pm.environment.set('passkeyChallengeId', challengeId);",
+                  "  pm.environment.set('passkeyResult', '');",
+                  "  pm.environment.set('passkeyBrowserUrl', url);",
+                  "  console.log('Open in a browser:', url);",
+                  "  pm.visualizer.set('<p>Open this in a browser tab with DevTools → Network (Preserve log) open:</p><textarea style=\"width:100%;height:140px\" readonly>{{url}}</textarea>', { url });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reauth/passkey/options",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "reauth", "passkey", "options"]
+            },
+            "description": "Like **Passkey Login – Start**, but only this user's passkeys are offered. Open `passkeyBrowserUrl`, copy `result` from DevTools into `passkeyResult`, then send **Re-auth – Passkey Verify**. No passkeys → 400 `PASSKEY_NOT_FOUND`."
+          },
+          "response": []
+        },
+        {
+          "name": "Re-auth – Passkey Verify",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let raw = (pm.environment.get('passkeyResult') || '').trim();",
+                  "if (!raw) throw new Error('Paste the result value from DevTools into passkeyResult first');",
+                  "if (raw.startsWith('%7B')) raw = decodeURIComponent(raw.replace(/\\+/g, ' '));",
+                  "const result = JSON.parse(raw);",
+                  "if (!result.ok) throw new Error('The page reported: ' + result.error);",
+                  "pm.variables.set('passkeyResponseJson', JSON.stringify(result.response));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('passkeyResult', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) console.log('Confirmed until', pm.response.json().data.expiresAt);",
+                  "else console.log(pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"PASSKEY\",\n  \"challengeId\": \"{{passkeyChallengeId}}\",\n  \"response\": {{passkeyResponseJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reauth",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "reauth"]
+            },
+            "description": "Failures → 400 `PASSKEY_VERIFICATION_FAILED` (not 401: the session is still fine)."
+          },
+          "response": []
+        },
+        {
+          "name": "Activity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, meta } = pm.response.json();",
+                  "console.log(meta);",
+                  "console.table(data.map((e) => ({ when: e.occurredAt, event: e.event, outcome: e.outcome, where: e.location, ip: e.ipAddress, current: e.current })));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/activity?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "activity"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Paginated (`page`, `limit` ≤ 100). Each item: `{ id, event, level, outcome, occurredAt, ipAddress, location, current, details }`. `current` marks events from this session. The client turns `event` names into text."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Security – Approvals",
+      "description": "Transaction authorization for critical actions (payouts, large refunds, role changes). Created today by the admin role change, 2FA reset, user delete and campaign send. They answer 202 `{ approvalRequired, approval }` and save `approval.id` in `approvalId`; approve it here, then send the original request again. Business endpoints (for example payouts) will use the same flow.\n\nOnly a passkey or an authenticator app can approve. An approval is bound to the user, the session and the exact payload, expires after `AUTH_APPROVAL_TTL_SECONDS` (5 minutes) and works once.",
+      "item": [
+        {
+          "name": "Approval – Get",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/approvals/{{approvalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "approvals", "{{approvalId}}"]
+            },
+            "description": "`{ id, action, summary, methods, status, expiresAt }`. Show `summary` to the user before they approve. `status`: PENDING, APPROVED, USED or EXPIRED."
+          },
+          "response": []
+        },
+        {
+          "name": "Approval – Approve (Authenticator)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('mfaCode', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"AUTHENTICATOR_APP\",\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/approvals/{{approvalId}}/approve",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "approvals",
+                "{{approvalId}}",
+                "approve"
+              ]
+            },
+            "description": "Run **TOTP – Generate Code** first. Errors: 400 `INVALID_CODE`, 400 `APPROVAL_INVALID` (expired, used, locked after 5 tries, or another session), 400 `APPROVAL_METHOD_NOT_ALLOWED`."
+          },
+          "response": []
+        },
+        {
+          "name": "Approval – Passkey Start",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "  const CryptoJS = require('crypto-js');",
+                  "  const b64url = (wa) => CryptoJS.enc.Base64.stringify(wa).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "  const { options } = pm.response.json().data;",
+                  "  const state = b64url(CryptoJS.lib.WordArray.random(32));",
+                  "  const port = Number(pm.environment.get('passkeyPort') || 53682);",
+                  "  const payload = JSON.stringify({ mode: 'get', options, port, state });",
+                  "  const url = pm.environment.get('passkeyPageUrl') + '#' + b64url(CryptoJS.enc.Utf8.parse(payload));",
+                  "  pm.environment.set('passkeyChallengeId', '');",
+                  "  pm.environment.set('passkeyResult', '');",
+                  "  pm.environment.set('passkeyBrowserUrl', url);",
+                  "  console.log('Open in a browser:', url);",
+                  "  pm.visualizer.set('<p>Open this in a browser tab with DevTools → Network (Preserve log) open:</p><textarea style=\"width:100%;height:140px\" readonly>{{url}}</textarea>', { url });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/approvals/{{approvalId}}/passkey/options",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "approvals",
+                "{{approvalId}}",
+                "passkey",
+                "options"
+              ]
+            },
+            "description": "Stores a fresh challenge on the approval. Open `passkeyBrowserUrl`, copy `result` into `passkeyResult`, then send **Approval – Approve (Passkey)**."
+          },
+          "response": []
+        },
+        {
+          "name": "Approval – Approve (Passkey)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let raw = (pm.environment.get('passkeyResult') || '').trim();",
+                  "if (!raw) throw new Error('Paste the result value from DevTools into passkeyResult first');",
+                  "if (raw.startsWith('%7B')) raw = decodeURIComponent(raw.replace(/\\+/g, ' '));",
+                  "const result = JSON.parse(raw);",
+                  "if (!result.ok) throw new Error('The page reported: ' + result.error);",
+                  "pm.variables.set('passkeyResponseJson', JSON.stringify(result.response));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('passkeyResult', '');",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"PASSKEY\",\n  \"response\": {{passkeyResponseJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/approvals/{{approvalId}}/approve",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "approvals",
+                "{{approvalId}}",
+                "approve"
+              ]
+            },
+            "description": "Failures → 400 `PASSKEY_VERIFICATION_FAILED`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "System admin tools. Every route needs a `SYSTEM_ADMIN` user (create one with `npm run admin:create -- --email … --name …`) signed in with a passkey or 2FA, or stepped up with a passkey/authenticator re-auth: otherwise 403 `FORBIDDEN` (recorded as `authz_fail`) or 403 `STRONG_AUTH_REQUIRED`. Changes also need recent auth (403 `REAUTH_REQUIRED`). Admins can't act on their own account (400 `CANNOT_TARGET_SELF`), and the last active admin can't be removed (409 `LAST_ADMIN`).\n\nSet `adminTargetUserId` to the user to manage (**Admin – List Users** saves the first result that isn't you).",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Admin – List Users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, meta } = pm.response.json();",
+                  "console.log(meta);",
+                  "console.table(data.map((u) => ({ id: u.id, email: u.email, status: u.status, role: u.role })));",
+                  "const other = data.find((u) => u.email !== pm.environment.get('registerEmail'));",
+                  "if (other && !pm.environment.get('adminTargetUserId')) pm.environment.set('adminTargetUserId', other.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users?page=1&limit=20&sort=-createdAt",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "sort",
+                  "value": "-createdAt"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "SYSTEM_ADMIN",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Paginated. Filters: `search` (email or name), `status` (PENDING_EMAIL, ACTIVE, SUSPENDED), `role`. `sort`: `createdAt`, `email`, `name`, `-` for descending, up to 3 comma-separated."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Get User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{adminTargetUserId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users", "{{adminTargetUserId}}"]
+            },
+            "description": "Profile plus `hasPassword`, `linkedAccounts`, `mfa { enabled, methods, recoveryCodesRemaining }`, `passkeys` and active `sessions`. Never returns secrets."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – User Events",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.table(pm.response.json().data.map((e) => ({ seq: e.seq, when: e.occurredAt, event: e.event, level: e.level, actor: e.actorUserId, device: e.deviceName, ip: e.ipAddress })));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{adminTargetUserId}}/events?page=1&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                "{{adminTargetUserId}}",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "The user's security events, newest first, including ones they can't see on their Activity page."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Suspend User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Suspicious activity\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{adminTargetUserId}}/suspend",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                "{{adminTargetUserId}}",
+                "suspend"
+              ]
+            },
+            "description": "Needs recent auth. Sets SUSPENDED and ends every session (`revokedSessions`). Records `user_suspended`. 409 if already suspended."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Reactivate User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{adminTargetUserId}}/reactivate",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                "{{adminTargetUserId}}",
+                "reactivate"
+              ]
+            },
+            "description": "Needs recent auth. Back to ACTIVE, or PENDING_EMAIL if the email was never verified. 409 if not suspended."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Revoke User Sessions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{adminTargetUserId}}/sessions",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                "{{adminTargetUserId}}",
+                "sessions"
+              ]
+            },
+            "description": "Needs recent auth. Signs the user out everywhere: `{ revoked }`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Reset 2FA",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const approvalId = pm.environment.get('approvalId');",
+                  "const body = { reason: 'Lost phone, identity checked' };",
+                  "if (approvalId) body.approvalId = approvalId;",
+                  "pm.request.body.raw = JSON.stringify(body, null, 2);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (pm.response.code === 202) {",
+                  "  pm.environment.set('approvalId', res.data.approval.id);",
+                  "  console.log('Approve it (Approval – Approve), then send this again.', res.data.approval);",
+                  "} else {",
+                  "  pm.environment.unset('approvalId');",
+                  "  console.log(res.data ?? res.error);",
+                  "}",
+                  "pm.test('200 or 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Lost phone, identity checked\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{adminTargetUserId}}/mfa/reset",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                "{{adminTargetUserId}}",
+                "mfa",
+                "reset"
+              ]
+            },
+            "description": "Needs recent auth and an approval. The first send returns 202 `{ approvalRequired, approval }` and saves `approvalId`; run **Approval – Approve (Authenticator)** or the passkey pair, then send this again. The pre-request script adds `approvalId` to the body. Turns off every 2FA method and backup code, records `authn_mfa_reset` and emails the user. 400 `MFA_NOT_ENABLED` if 2FA is already off."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Set Role",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const approvalId = pm.environment.get('approvalId');",
+                  "const body = { role: 'SYSTEM_ADMIN' };",
+                  "if (approvalId) body.approvalId = approvalId;",
+                  "pm.request.body.raw = JSON.stringify(body, null, 2);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (pm.response.code === 202) {",
+                  "  pm.environment.set('approvalId', res.data.approval.id);",
+                  "  console.log('Approve it (Approval – Approve), then send this again.', res.data.approval);",
+                  "} else {",
+                  "  pm.environment.unset('approvalId');",
+                  "  console.log(res.data ?? res.error);",
+                  "}",
+                  "pm.test('200 or 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"SYSTEM_ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{adminTargetUserId}}/role",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                "{{adminTargetUserId}}",
+                "role"
+              ]
+            },
+            "description": "Needs recent auth and an approval. The first send returns 202 `{ approvalRequired, approval }` and saves `approvalId`; run **Approval – Approve (Authenticator)** or the passkey pair, then send this again. The pre-request script adds `approvalId` to the body. `role`: `SYSTEM_ADMIN` or `null` to remove it. Records `authz_change`. 409 if the user already has the role."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Delete User",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const approvalId = pm.environment.get('approvalId');",
+                  "const body = { reason: 'Requested by the user' };",
+                  "if (approvalId) body.approvalId = approvalId;",
+                  "pm.request.body.raw = JSON.stringify(body, null, 2);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (pm.response.code === 202) {",
+                  "  pm.environment.set('approvalId', res.data.approval.id);",
+                  "  console.log('Approve it (Approval – Approve), then send this again.', res.data.approval);",
+                  "} else {",
+                  "  pm.environment.unset('approvalId');",
+                  "  console.log(res.data ?? res.error);",
+                  "}",
+                  "pm.test('200 or 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Requested by the user\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{adminTargetUserId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users", "{{adminTargetUserId}}"]
+            },
+            "description": "Needs recent auth and an approval. The first send returns 202 `{ approvalRequired, approval }` and saves `approvalId`; run **Approval – Approve (Authenticator)** or the passkey pair, then send this again. The pre-request script adds `approvalId` to the body. Deletes the account and everything linked to it, records `user_deleted` (kept in the security log) and emails the user. Can't be undone."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Security Events",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, meta } = pm.response.json();",
+                  "console.log(meta);",
+                  "console.table(data.map((e) => ({ seq: e.seq, when: e.occurredAt, event: e.event, level: e.level, outcome: e.outcome, user: e.userId, actor: e.actorUserId, ip: e.ipAddress })));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/security-events?page=1&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "security-events"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "level",
+                  "value": "CRITICAL",
+                  "disabled": true
+                },
+                {
+                  "key": "outcome",
+                  "value": "FAILURE",
+                  "disabled": true
+                },
+                {
+                  "key": "event",
+                  "value": "authn_login_fail",
+                  "disabled": true
+                },
+                {
+                  "key": "userId",
+                  "value": "{{adminTargetUserId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "actorUserId",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "2026-12-01T00:00:00Z",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The whole security log, newest first (`seq` is a string). Filters: `level`, `outcome`, `event`, `userId`, `actorUserId`, `from`/`to` (ISO dates). Each row carries its chain `hash`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Verify Security Log",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data } = pm.response.json();",
+                  "pm.test('Chain intact', () => pm.expect(data.valid).to.be.true);",
+                  "console.log(data);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/security-events/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "security-events", "verify"]
+            },
+            "description": "Recomputes every event's hash and checks the chain: `{ valid, total, broken, firstBrokenSeq, head: { seq, hash }, checkedAt }`. Keep `head.hash` somewhere outside the database to detect a rewritten log. The daily maintenance job runs the same check."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – List Campaigns",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, meta } = pm.response.json();",
+                  "console.log(meta);",
+                  "console.table(data.map((c) => ({ id: c.id, name: c.name, status: c.status, scheduledAt: c.scheduledAt })));",
+                  "if (data[0] && !pm.environment.get('campaignId')) pm.environment.set('campaignId', data[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns?page=1&limit=20&sort=-createdAt",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "sort",
+                  "value": "-createdAt"
+                }
+              ]
+            },
+            "description": "`?page&limit&search&status&sort` (`createdAt`, `name`, `scheduledAt`). No body in the list."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Create Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('2xx', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const res = pm.response.json();",
+                  "if (res.data?.id) pm.environment.set('campaignId', res.data.id);",
+                  "console.log(res.data ?? res.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman campaign\",\n  \"subject\": \"News from Moyo\",\n  \"preheader\": \"What changed this month\",\n  \"bodyMarkdown\": \"# Hello\\n\\nSomething **new** is here.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns"]
+            },
+            "description": "Recent auth. Creates a `DRAFT` and saves `campaignId`. `bodyMarkdown` up to 50 000 characters."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Get Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns", "{{campaignId}}"]
+            },
+            "description": "Plus `bodyMarkdown`, `audienceSize` (draft or scheduled) or delivery `stats` (once sending)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Update Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Fresh news from Moyo\",\n  \"preheader\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns", "{{campaignId}}"]
+            },
+            "description": "Recent auth. Drafts only (409 otherwise). Any of `name`, `subject`, `preheader` (null clears it), `bodyMarkdown`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Preview Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data } = pm.response.json();",
+                  "const token = data?.text?.match(/unsubscribe\\/([^\\s]+)/)?.[1];",
+                  "if (token) pm.environment.set('unsubscribeToken', token);",
+                  "console.log({ subject: data?.subject, unsubscribeTokenSaved: Boolean(token) });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/preview",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "preview"
+              ]
+            },
+            "description": "`{ subject, html, text }` rendered with your own unsubscribe link (saved in `unsubscribeToken`). 503 `MARKETING_NOT_CONFIGURED` without `PUBLIC_API_URL`, `MARKETING_UNSUBSCRIBE_SECRET` or `MARKETING_POSTAL_ADDRESS`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Send Test Email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/test",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "test"
+              ]
+            },
+            "description": "Recent auth. Sends the campaign to your own address with `[Test] ` before the subject. Needs the marketing SMTP settings."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Send Campaign",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = {};",
+                  "const scheduledAt = pm.environment.get('campaignScheduledAt');",
+                  "if (scheduledAt) body.scheduledAt = scheduledAt;",
+                  "const approvalId = pm.environment.get('approvalId');",
+                  "if (approvalId) body.approvalId = approvalId;",
+                  "pm.request.body.raw = JSON.stringify(body, null, 2);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (pm.response.code === 202) {",
+                  "  pm.environment.set('approvalId', res.data.approval.id);",
+                  "  console.log('Approve it (Approval – Approve), then send this again.', res.data.approval);",
+                  "} else {",
+                  "  pm.environment.unset('approvalId');",
+                  "  console.log(res.data ?? res.error);",
+                  "}",
+                  "pm.test('200 or 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/send",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "send"
+              ]
+            },
+            "description": "Recent auth + approval. Sends now, or at `campaignScheduledAt` (ISO 8601 with offset, in the future) when that variable is set. The approval covers the campaign as it is now: editing it afterwards makes the approval fail (403 `APPROVAL_REQUIRED`). Records `admin_campaign_sent`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Unschedule Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/unschedule",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "unschedule"
+              ]
+            },
+            "description": "Recent auth. A scheduled campaign goes back to `DRAFT`. 409 otherwise."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Cancel Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "campaigns",
+                "{{campaignId}}",
+                "cancel"
+              ]
+            },
+            "description": "Recent auth. Stops a draft, scheduled or sending campaign; emails not sent yet are skipped. Records `admin_campaign_cancelled`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Delete Campaign",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.environment.unset('campaignId');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "campaigns", "{{campaignId}}"]
+            },
+            "description": "Recent auth. Drafts only (409 otherwise)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – List Announcements",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/announcements?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "announcements"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Create Announcement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const res = pm.response.json();",
+                  "if (res.data?.id) pm.environment.set('announcementId', res.data.id);",
+                  "console.log(res.data ?? res.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Maintenance tonight\",\n  \"body\": \"Moyo will be down for 10 minutes at 22:00.\",\n  \"link\": \"/app/notifications/\",\n  \"audience\": \"SELF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/announcements",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "announcements"]
+            },
+            "description": "Recent auth. Queues an in-app `SYSTEM` notification (`system.announcement`) for every active user (`ALL`) or only you (`SELF`, to try it). `link` must start with `/app/`. Needs Redis and the worker (`npm run worker`). Records `admin_announcement_sent`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "description": "In-app notifications for the signed-in user. **Notifications – List** saves the first id in `notificationId`. The stream is Server-Sent Events: open **Notifications – Stream** in Postman and keep it open to see `ready`, `notification`, `read` and `removed` events (it ends when the access token expires).\n\nMarketing consent lives here too (`/notifications/marketing`).",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Notifications – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, meta } = pm.response.json();",
+                  "console.log(meta);",
+                  "console.table(data.map((n) => ({ id: n.id, type: n.type, title: n.title, readAt: n.readAt })));",
+                  "if (data[0]) pm.environment.set('notificationId', data[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "`?page&limit&unread=true|false&category=SECURITY|SYSTEM`, newest first."
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Unread Count",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/unread-count",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "unread-count"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Mark Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/{{notificationId}}/read",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "{{notificationId}}",
+                "read"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Mark All Read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/read-all",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "read-all"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Delete",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/{{notificationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "{{notificationId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Get Preferences",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/preferences",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "preferences"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Set Preferences",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preferences\": [\n    {\n      \"category\": \"SYSTEM\",\n      \"channel\": \"DESKTOP\",\n      \"enabled\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/preferences",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "preferences"]
+            },
+            "description": "Locked channels (`IN_APP`, and `EMAIL` for `SECURITY`) can't be turned off: 400 `NOTIFICATION_CHANNEL_REQUIRED`; a channel the category doesn't have: 400 `NOTIFICATION_CHANNEL_UNAVAILABLE`."
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications – Stream",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/stream",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "stream"]
+            },
+            "description": "Server-Sent Events. Add a `Last-Event-ID` header with a notification `seq` to replay up to 100 missed notifications."
+          },
+          "response": []
+        },
+        {
+          "name": "Marketing – Get Consent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/marketing",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "marketing"]
+            },
+            "description": "`{ subscribed, updatedAt, deliverable }`."
+          },
+          "response": []
+        },
+        {
+          "name": "Marketing – Set Consent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subscribed\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/marketing",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "notifications", "marketing"]
+            },
+            "description": "Opt in or out of marketing email. Every change is stored with the exact wording in `marketing_consent_events`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Email – Unsubscribe",
+      "description": "Public unsubscribe links from marketing email (no sign-in). `unsubscribeToken` is `<userId>.<hmac>`; **Admin – Preview Campaign** saves the admin's own token. The SES webhook (`POST /api/v1/webhooks/ses`) needs SNS-signed messages, so test it with the database tests, not Postman.",
+      "item": [
+        {
+          "name": "Unsubscribe – Page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/email/unsubscribe/{{unsubscribeToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "email",
+                "unsubscribe",
+                "{{unsubscribeToken}}"
+              ]
+            },
+            "description": "Shows the confirmation page only; a GET never unsubscribes."
+          },
+          "response": []
+        },
+        {
+          "name": "Unsubscribe – One-Click",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "List-Unsubscribe",
+                  "value": "One-Click",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/email/unsubscribe/{{unsubscribeToken}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "email",
+                "unsubscribe",
+                "{{unsubscribeToken}}"
+              ]
+            },
+            "description": "What a mail app sends for RFC 8058 one-click unsubscribe. Answers 200 HTML."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

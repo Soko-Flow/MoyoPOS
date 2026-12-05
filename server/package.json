@@ -1,7 +1,7 @@
 {
-  "name": "sokoflows-server",
+  "name": "moyo-server",
   "version": "1.0.0",
-  "description": "SokoFlow API server: multi-tenant POS backend for sales, payments, stock, orders, hotel billing and offline sync, with role-based access and audit logging.",
+  "description": "Moyo API server: multi-tenant POS backend for sales, payments, stock, orders, hotel billing and offline sync, with role-based access and audit logging.",
   "keywords": [
     "\"pos\"",
     "\"point-of-sale\"",
@@ -14,6 +14,9 @@
   "author": "Balekage Gael",
   "type": "commonjs",
   "main": "index.js",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
@@ -24,12 +27,23 @@
     "test": "node --test \"tests/**/*.test.js\"",
     "worker": "node worker.js",
     "dev:worker": "nodemon worker.js",
-    "demo:jobs": "node scripts/enqueue-demo.js"
+    "demo:jobs": "node scripts/enqueue-demo.js",
+    "admin:create": "node scripts/create-admin.js",
+    "prisma:generate": "prisma generate --config prisma7.config.cjs",
+    "prisma:migrate": "prisma migrate dev --config prisma7.config.cjs",
+    "prisma:deploy": "prisma migrate deploy --config prisma7.config.cjs",
+    "prisma:studio": "prisma studio --config prisma7.config.cjs",
+    "marketing:test": "node scripts/send-marketing-test.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",
     "@aws-sdk/s3-request-presigner": "^3.1183.0",
+    "@maxmind/geoip2-node": "^7.1.0",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "@sentry/node": "^11.22.0",
+    "@simplewebauthn/server": "^14.1.0",
+    "argon2": "^0.45.2",
     "bullmq": "^6.7.10",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
@@ -38,19 +52,26 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "ioredis": "^6.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "markdown-it": "^15.0.3",
+    "nodemailer": "^10.6.2",
+    "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "qrcode": "^1.5.4",
     "rate-limit-redis": "^6.0.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/qrcode": "^1.5.6",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",
     "nodemon": "^3.1.14",
     "pino-pretty": "^13.2.0",
     "prettier": "^3.10.1",
+    "prisma": "^7.10.1",
     "supertest": "^7.3.2"
   }
 }

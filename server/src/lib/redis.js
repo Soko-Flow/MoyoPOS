@@ -11,7 +11,7 @@ function createClient(name, options = {}) {
   let lastErrorLog = 0;
 
   const redis = new Redis(env.REDIS_URL, {
-    connectionName: `sokoflow-${name}`,
+    connectionName: `moyo-${name}`,
     connectTimeout: 5000,
     retryStrategy: (times) => Math.min(times * 200, 2000),
     ...options,
