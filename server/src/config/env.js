@@ -118,6 +118,16 @@ const schema = z.object({
     .int()
     .positive()
     .default(100),
+  // The seller block on Moyo's invoices and receipts. Address lines are
+  // separated by "|". Documents aren't sent until the name is set.
+  BILLING_SELLER_NAME: optionalString,
+  BILLING_SELLER_ADDRESS: optionalString,
+  BILLING_SELLER_EMAIL: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().trim().email().optional(),
+  ),
+  BILLING_SELLER_PHONE: optionalString,
+  BILLING_SELLER_TAX_ID: optionalString,
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   PASSKEY_RP_ID: optionalString,

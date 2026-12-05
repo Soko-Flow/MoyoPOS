@@ -1,6 +1,8 @@
 const { z } = require("zod");
 const {
   uuid,
+  email,
+  emptyToUndefined,
   phone,
   currency,
   positiveAmountMinor,
@@ -86,6 +88,9 @@ module.exports = {
         phoneNumber: phone,
         provider: provider.optional(),
         customerMessage: optionalText(22),
+        // The customer's receipt (and refund receipt) goes to this address.
+        customerName: optionalText(120),
+        customerEmail: emptyToUndefined(email.optional()),
       })
       .strict(),
   }),

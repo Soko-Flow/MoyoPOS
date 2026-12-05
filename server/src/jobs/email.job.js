@@ -16,7 +16,8 @@ const sendEmailPayload = z
 
 async function sendEmail(job) {
   const payload = parsePayload(sendEmailPayload, job);
-  const message = renderEmail(payload);
+  // Some templates (billing documents) render PDFs, so this may be a promise.
+  const message = await renderEmail(payload);
 
   await job.updateProgress(50);
 

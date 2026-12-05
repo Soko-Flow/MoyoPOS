@@ -1,6 +1,7 @@
-const { ok, accepted, paginated } = require("../../utils/response");
+const { ok, accepted, paginated, file } = require("../../utils/response");
 const clientContext = require("../../utils/clientContext");
 const subscriptions = require("./services/subscriptions.service");
+const billing = require("../billing/services/billing.service");
 
 const paymentInput = (req) => ({
   ...req.valid.body,
@@ -89,6 +90,26 @@ exports.getInvoice = async (req, res) =>
   ok(
     res,
     await subscriptions.getInvoice(req.company.id, req.valid.params.invoiceId),
+  );
+
+exports.invoicePdf = async (req, res) =>
+  file(
+    res,
+    await billing.subscriptionDocument(
+      req.company.id,
+      req.valid.params.invoiceId,
+      "invoice",
+    ),
+  );
+
+exports.receiptPdf = async (req, res) =>
+  file(
+    res,
+    await billing.subscriptionDocument(
+      req.company.id,
+      req.valid.params.invoiceId,
+      "receipt",
+    ),
   );
 
 exports.checkInvoice = async (req, res) =>

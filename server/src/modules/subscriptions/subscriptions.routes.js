@@ -63,6 +63,18 @@ router.get(
   validate(schema.invoice),
   controller.getInvoice,
 );
+router.get(
+  "/invoices/:invoiceId/invoice.pdf",
+  billing,
+  validate(schema.invoice),
+  controller.invoicePdf,
+);
+router.get(
+  "/invoices/:invoiceId/receipt.pdf",
+  billing,
+  validate(schema.invoice),
+  controller.receiptPdf,
+);
 router.post(
   "/invoices/:invoiceId/check",
   billing,

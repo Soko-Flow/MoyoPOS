@@ -15,3 +15,5 @@ process.env.GEOCODER_URL = "";
 process.env.PAWAPAY_API_TOKEN = "";
 process.env.PAWAPAY_SIGNING_KEY_ID = "";
 process.env.PAWAPAY_SIGNING_PRIVATE_KEY = "";
+// Billing documents are off unless a test sets the seller.
+process.env.BILLING_SELLER_NAME = "";

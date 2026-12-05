@@ -1,7 +1,7 @@
 const SITE_URL = "https://moyopos.com";
 
 const LOGO_URL =
-  "https://res.cloudinary.com/jfrxjwer/image/upload/v1796039452/black-icon.png";
+  "https://res.cloudinary.com/ca3kkuvm/image/upload/v1796486683/black-icon.png";
 
 const LINKS = [
   { label: "Terms of Service", href: `${SITE_URL}/legal/terms` },
@@ -35,6 +35,8 @@ function renderLayout({ title, bodyHtml, preheader, footerHtml }) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${escapeHtml(title)}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
   </head>
   <body style="margin:0;padding:0;background:#ffffff;color:#1d1d1f;font-family:Geist,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
     ${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>` : ""}
@@ -95,4 +97,4 @@ function renderLayout({ title, bodyHtml, preheader, footerHtml }) {
 </html>`;
 }
 
-module.exports = { escapeHtml, renderLayout, SITE_URL, LINKS };
+module.exports = { escapeHtml, renderLayout, SITE_URL, LOGO_URL, LINKS };

@@ -4343,14 +4343,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"amount\": 1500,\n  \"currency\": \"USD\",\n  \"phoneNumber\": \"{{paymentPhone}}\",\n  \"customerMessage\": \"Moyo test\"\n}",
+              "raw": "{\n  \"amount\": 1500,\n  \"currency\": \"USD\",\n  \"phoneNumber\": \"{{paymentPhone}}\",\n  \"customerMessage\": \"Moyo test\",\n  \"customerName\": \"Postman customer\",\n  \"customerEmail\": \"{{paymentCustomerEmail}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "description": "Needs `sales.create`. `amount` in minor units (1500 = 15.00 USD). The provider is predicted from the number unless you send `provider` (e.g. `VODACOM_MPESA_COD`). `customerMessage`: 4–22 letters, digits or spaces. Use a pawaPay sandbox test number in `paymentPhone`. The same `Idempotency-Key` returns the same payment. Saves `paymentId`."
+            "description": "Needs `sales.create`. `amount` in minor units (1500 = 15.00 USD). The provider is predicted from the number unless you send `provider` (e.g. `VODACOM_MPESA_COD`). `customerMessage`: 4–22 letters, digits or spaces. Use a pawaPay sandbox test number in `paymentPhone`. The same `Idempotency-Key` returns the same payment. Saves `paymentId`. Optional `customerName` and `customerEmail`: when the payment completes, the customer gets the receipt (and later any refund receipt) by email."
           },
           "response": []
         },
@@ -4394,6 +4394,38 @@
               ]
             },
             "description": "The payment with its status history (`events`) and refunds."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Receipt PDF",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/{{paymentId}}/receipt.pdf",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "{{paymentId}}",
+                "receipt.pdf"
+              ]
+            },
+            "description": "Needs `payments.view`. The receipt of a completed sale payment, or the refund receipt of a completed refund, as a PDF download. 409 `RECEIPT_NOT_AVAILABLE` until it's completed. Use Send and Download."
           },
           "response": []
         },
@@ -5146,6 +5178,72 @@
               ]
             },
             "description": "One invoice."
+          },
+          "response": []
+        },
+        {
+          "name": "Invoices – Invoice PDF",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/invoices/{{invoiceId}}/invoice.pdf",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "invoices",
+                "{{invoiceId}}",
+                "invoice.pdf"
+              ]
+            },
+            "description": "The invoice of a paid subscription invoice (`billing.manage`), as a PDF. 409 `INVOICE_NOT_PAID` before it's paid; 503 `BILLING_NOT_CONFIGURED` until `BILLING_SELLER_NAME` is set. Use Send and Download."
+          },
+          "response": []
+        },
+        {
+          "name": "Invoices – Receipt PDF",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/invoices/{{invoiceId}}/receipt.pdf",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "invoices",
+                "{{invoiceId}}",
+                "receipt.pdf"
+              ]
+            },
+            "description": "The receipt of a paid subscription invoice, as a PDF. Same rules as Invoice PDF."
           },
           "response": []
         },

@@ -5,6 +5,8 @@ const payments = require("../modules/payments/services/payments.service");
 const accounts = require("../modules/payments/services/accounts.service");
 // Also registers the SUBSCRIPTION settle handler in the worker.
 const subscriptions = require("../modules/subscriptions/services/subscriptions.service");
+// Registers the SALE settle handler (receipts and refund receipts).
+require("../modules/billing/services/billing.service");
 
 const settlePayload = z.object({ paymentId: z.string().uuid() });
 

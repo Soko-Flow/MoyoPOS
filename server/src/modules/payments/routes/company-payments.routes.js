@@ -78,6 +78,12 @@ router.post(
   controller.deposit,
 );
 router.get("/:paymentId", view, validate(schema.paymentParams), controller.get);
+router.get(
+  "/:paymentId/receipt.pdf",
+  view,
+  validate(schema.paymentParams),
+  controller.receipt,
+);
 router.post(
   "/:paymentId/check",
   // Checking a payment that already exists works even when read-only.

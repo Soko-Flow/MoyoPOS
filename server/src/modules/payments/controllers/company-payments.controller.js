@@ -3,10 +3,12 @@ const {
   created,
   noContent,
   paginated,
+  file,
 } = require("../../../utils/response");
 const clientContext = require("../../../utils/clientContext");
 const accounts = require("../services/accounts.service");
 const payments = require("../services/payments.service");
+const billing = require("../../billing/services/billing.service");
 
 exports.getAccount = async (req, res) =>
   ok(res, await accounts.getAccount(req.company.id));
@@ -71,6 +73,12 @@ exports.get = async (req, res) =>
     await payments.getPayment(req.valid.params.paymentId, {
       companyId: req.company.id,
     }),
+  );
+
+exports.receipt = async (req, res) =>
+  file(
+    res,
+    await billing.paymentReceipt(req.company.id, req.valid.params.paymentId),
   );
 
 exports.check = async (req, res) =>

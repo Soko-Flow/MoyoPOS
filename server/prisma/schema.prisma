@@ -713,22 +713,25 @@ model Announcement {
 }
 
 model Company {
-  id           String        @id @default(uuid())
-  name         String
-  businessType BusinessType
-  country      Country
-  city         String
-  address      String?
-  currency     Currency
-  timezone     String
-  contactEmail String?
-  contactPhone String?
-  logoKey      String?
-  status       CompanyStatus @default(ACTIVE)
-  suspendedAt  DateTime?
-  createdById  String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id            String        @id @default(uuid())
+  name          String
+  businessType  BusinessType
+  country       Country
+  city          String
+  address       String?
+  currency      Currency
+  timezone      String
+  contactEmail  String?
+  contactPhone  String?
+  logoKey       String?
+  // Billing document numbers are `<invoicePrefix>-<invoiceSeq>` (billing module).
+  invoicePrefix String?       @unique
+  invoiceSeq    Int           @default(0)
+  status        CompanyStatus @default(ACTIVE)
+  suspendedAt   DateTime?
+  createdById   String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   createdBy            User?                 @relation("CompanyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   members              CompanyMember[]
@@ -946,6 +949,9 @@ model Payment {
   provider              String?
   phoneNumber           String?
   customerMessage       String?
+  customerName          String?
+  customerEmail         String?
+  receiptNumber         String?            @unique
   status                PaymentStatus      @default(CREATED)
   failureCode           String?
   failureMessage        String?
@@ -1052,6 +1058,7 @@ model SubscriptionInvoice {
   amountMinor    BigInt
   status         SubscriptionInvoiceStatus @default(PENDING)
   basePeriodEnd  DateTime?
+  number         String?                   @unique
   periodStart    DateTime?
   periodEnd      DateTime?
   paidAt         DateTime?

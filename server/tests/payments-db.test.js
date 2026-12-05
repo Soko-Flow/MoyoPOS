@@ -565,6 +565,97 @@ describe("payments against a real database", { skip: !hasDb }, () => {
     assert.equal(res.body.error.code, "PAYMENT_NOT_REFUNDABLE");
   });
 
+  it("emails sale and refund receipts when the customer gave an email", async () => {
+    const prisma = getPrisma();
+    const receipt = (paymentId) =>
+      enqueued.mock.calls
+        .map((c) => c.arguments)
+        .filter(
+          ([queue, , data, opts]) =>
+            queue === "email" &&
+            data.template === "billing-document" &&
+            opts?.jobId === `receipt-${paymentId}`,
+        );
+    const complete = async (id) => {
+      await prisma.payment.update({
+        where: { id },
+        data: { status: "COMPLETED", completedAt: new Date() },
+      });
+      await payments.settle(id);
+    };
+    const binary = (res, done) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => done(null, Buffer.concat(chunks)));
+    };
+
+    const res = await pay("post", "/deposits")
+      .set("Idempotency-Key", `dep-${run}-receipt`)
+      .send({
+        amount: 1500,
+        currency: "USD",
+        phoneNumber: "+243970000000",
+        customerName: "Amani",
+        customerEmail: "Amani@Example.com",
+      });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.deepEqual(res.body.data.customer, {
+      name: "Amani",
+      email: "amani@example.com",
+    });
+    const saleId = res.body.data.id;
+
+    const early = await pay("get", `/${saleId}/receipt.pdf`);
+    assert.equal(early.status, 409);
+    assert.equal(early.body.error.code, "RECEIPT_NOT_AVAILABLE");
+
+    await complete(saleId);
+    const sale = await prisma.payment.findUnique({ where: { id: saleId } });
+    assert.match(sale.receiptNumber, /^\d{4}-\d{4}-\d{4}$/);
+    const [mail] = receipt(saleId);
+    assert.ok(mail, "the receipt was queued");
+    assert.equal(mail[2].to, "amani@example.com");
+    const [saleDoc] = mail[2].variables.documents;
+    assert.equal(saleDoc.kind, "receipt");
+    assert.equal(saleDoc.logo, false);
+    assert.equal(saleDoc.seller.name, `Boutique ${run}`);
+    assert.equal(saleDoc.billTo.name, "Amani");
+    assert.equal(saleDoc.filename, `Receipt-${sale.receiptNumber}.pdf`);
+
+    // Without an email the payment still gets a number, but nothing is sent.
+    await payments.settle(state.depositId);
+    const plain = await prisma.payment.findUnique({
+      where: { id: state.depositId },
+    });
+    assert.ok(plain.receiptNumber);
+    assert.equal(receipt(state.depositId).length, 0);
+
+    const refund = await pay("post", `/${saleId}/refunds`).send({
+      amount: 500,
+    });
+    assert.equal(refund.status, 201);
+    const refundId = refund.body.data.id;
+    await complete(refundId);
+    const [refundMail] = receipt(refundId);
+    assert.ok(refundMail, "the refund receipt was queued");
+    assert.equal(refundMail[2].to, "amani@example.com");
+    const [refundDoc] = refundMail[2].variables.documents;
+    assert.equal(refundDoc.kind, "refund");
+    assert.deepEqual(
+      refundDoc.meta.find((m) => m.label === "Original receipt"),
+      { label: "Original receipt", value: sale.receiptNumber },
+    );
+
+    for (const id of [saleId, refundId]) {
+      const pdf = await pay("get", `/${id}/receipt.pdf`)
+        .buffer(true)
+        .parse(binary);
+      assert.equal(pdf.status, 200);
+      assert.equal(pdf.headers["content-type"], "application/pdf");
+      assert.equal(pdf.body.subarray(0, 5).toString(), "%PDF-");
+    }
+  });
+
   it("waits for a lost request, then marks it failed", async () => {
     fake.initiateDeposit.mock.mockImplementationOnce(() =>
       Promise.reject(

@@ -7,10 +7,12 @@ const renderMfaChangedEmail = require("./templates/mfa-changed");
 const renderAccountDeletedEmail = require("./templates/account-deleted");
 const renderCompanyInvitationEmail = require("./templates/company-invitation");
 const renderSubscriptionNoticeEmail = require("./templates/subscription-notice");
+const renderBillingDocumentEmail = require("./templates/billing-document");
 
 const templates = {
   "account-deleted": renderAccountDeletedEmail,
   "auth-code": renderAuthCodeEmail,
+  "billing-document": renderBillingDocumentEmail,
   "company-invitation": renderCompanyInvitationEmail,
   "new-device": renderNewDeviceEmail,
   "password-changed": renderPasswordChangedEmail,

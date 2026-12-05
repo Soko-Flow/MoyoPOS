@@ -6,6 +6,8 @@ process.env.AUTH_OTP_PEPPER = Buffer.alloc(32, 9).toString("base64");
 process.env.AUTH_MFA_ENCRYPTION_KEY = Buffer.alloc(32, 5).toString("base64");
 process.env.AUTH_RATE_LIMIT_MAX = "1000";
 process.env.GEOIP_DB_PATH = "";
+process.env.BILLING_SELLER_NAME = "Moyo Test Ltd";
+process.env.BILLING_SELLER_ADDRESS = "KG 7 Ave | Kigali | Rwanda";
 
 const { randomUUID } = require("node:crypto");
 const { describe, it, before, after, mock } = require("node:test");
@@ -13,6 +15,10 @@ const assert = require("node:assert/strict");
 
 const queues = require("../src/queues");
 mock.method(queues, "enqueue", () => Promise.resolve({ id: "1" }));
+// The logo for PDFs: none in tests (documents go without it).
+mock.method(globalThis, "fetch", () =>
+  Promise.resolve(new Response("", { status: 404 })),
+);
 const geocoder = require("../src/lib/geocoder");
 mock.method(geocoder, "geocode", () => Promise.resolve(null));
 
@@ -62,6 +68,17 @@ const as = (method, path) =>
     [method](`/api/v1${path}`)
     .set("Authorization", `Bearer ${state.token}`);
 const sub = (path = "") => `/companies/${state.companyId}/subscription${path}`;
+const binary = (res, done) => {
+  const chunks = [];
+  res.on("data", (chunk) => chunks.push(chunk));
+  res.on("end", () => done(null, Buffer.concat(chunks)));
+};
+const emailsQueued = (template) =>
+  queues.enqueue.mock.calls
+    .map((c) => c.arguments)
+    .filter(
+      ([queue, , data]) => queue === "email" && data.template === template,
+    );
 
 async function finish(paymentId, status = "COMPLETED") {
   await getPrisma().payment.update({
@@ -291,6 +308,59 @@ describe("subscriptions against a real database", { skip: !hasDb }, () => {
     assert.ok(audit);
   });
 
+  it("numbers the paid invoice and emails its invoice and receipt", async () => {
+    const invoice = await getPrisma().subscriptionInvoice.findFirst({
+      where: { companyId: state.companyId, status: "PAID" },
+      include: { payment: true },
+    });
+    assert.match(invoice.number, /^[A-HJKMNP-TV-Z]{8}-0001$/);
+    assert.match(invoice.payment.receiptNumber, /^\d{4}-\d{4}-\d{4}$/);
+
+    const [mail] = emailsQueued("billing-document").filter(
+      ([, , data]) =>
+        data.variables.documents[0].filename ===
+        `Invoice-${invoice.number}.pdf`,
+    );
+    assert.ok(mail, "the invoice and receipt were queued");
+    assert.equal(mail[2].to, email);
+    assert.equal(mail[3].jobId, `billing-${invoice.id}-0`);
+    assert.deepEqual(
+      mail[2].variables.documents.map((d) => d.filename),
+      [
+        `Invoice-${invoice.number}.pdf`,
+        `Receipt-${invoice.payment.receiptNumber}.pdf`,
+      ],
+    );
+    assert.equal(
+      emailsQueued("subscription-notice").filter(
+        ([, , data]) => data.variables.kind === "payment_succeeded",
+      ).length,
+      0,
+      "no separate notice when the documents go out",
+    );
+
+    for (const which of ["invoice", "receipt"]) {
+      const pdf = await as("get", sub(`/invoices/${invoice.id}/${which}.pdf`))
+        .buffer(true)
+        .parse(binary);
+      assert.equal(pdf.status, 200);
+      assert.equal(pdf.headers["content-type"], "application/pdf");
+      assert.equal(pdf.headers["cache-control"], "private, no-store");
+      assert.match(
+        pdf.headers["content-disposition"],
+        /^attachment; filename="/,
+      );
+      assert.equal(pdf.body.subarray(0, 5).toString(), "%PDF-");
+    }
+
+    const missing = await as(
+      "get",
+      sub(`/invoices/${randomUUID()}/invoice.pdf`),
+    );
+    assert.equal(missing.status, 404);
+    assert.equal(missing.body.error.code, "INVOICE_NOT_FOUND");
+  });
+
   it("doesn't renew early outside the last 30 days", async () => {
     const res = await as("get", sub("/quote?billingCycle=MONTHLY"));
     assert.equal(res.status, 409);
@@ -353,6 +423,12 @@ describe("subscriptions against a real database", { skip: !hasDb }, () => {
     );
     assert.equal(invoice.body.data.status, "FAILED");
     assert.equal((await as("get", sub())).body.data.plan.key, plans.pro);
+    const pdf = await as(
+      "get",
+      sub(`/invoices/${res.body.data.invoice.id}/receipt.pdf`),
+    );
+    assert.equal(pdf.status, 409);
+    assert.equal(pdf.body.error.code, "INVOICE_NOT_PAID");
 
     const list = await as("get", sub("/invoices"));
     assert.equal(list.status, 200);

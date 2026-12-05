@@ -8,6 +8,8 @@ const JOB_NAMES = require("../../../queues/jobNames");
 const { writeAudit } = require("../../audit/audit.service");
 const { notify } = require("../../notifications/notification.service");
 const payments = require("../../payments/services/payments.service");
+const billing = require("../../billing/services/billing.service");
+const billingConfig = require("../../billing/billing.config");
 const { toPublicPlan } = require("../../plans/services/plans.service");
 const { resolveLimits } = require("../../plans/plan.limits");
 const { COMPANY_ROLES } = require("../../companies/validation/company.roles");
@@ -848,6 +850,7 @@ async function onPaymentSettled(payment) {
       data: { status: "PAID", paidAt: now, paymentId: payment.id, ...period },
     });
     if (!claimed.count) return null;
+    await billing.numberSubscriptionInvoice(tx, invoice.id);
     await tx.subscription.update({ where: { id: sub.id }, data });
     await writeAudit(tx, {
       companyId: invoice.companyId,
@@ -873,16 +876,22 @@ async function onPaymentSettled(payment) {
   const { invoice, paid } = outcome;
   const amount = amountText(invoice.amountMinor, invoice.currency);
   const periodEnd = paid ? isoDate(invoice.periodEnd) : null;
+  // A paid invoice is emailed as the invoice and receipt (PDFs); the short
+  // notice email is only the fallback until the seller details are set.
+  const sendDocuments = paid && billingConfig.seller() !== null;
   await tellOwners(
     invoice.companyId,
     paid ? "billing.payment_succeeded" : "billing.payment_failed",
     { planName: invoice.plan.name, amount, ...(periodEnd && { periodEnd }) },
-    {
-      kind: paid ? "payment_succeeded" : "payment_failed",
-      amount,
-      ...(periodEnd && { date: periodEnd }),
-    },
+    sendDocuments
+      ? null
+      : {
+          kind: paid ? "payment_succeeded" : "payment_failed",
+          amount,
+          ...(periodEnd && { date: periodEnd }),
+        },
   );
+  if (sendDocuments) await billing.sendSubscriptionDocuments(invoice.id);
 }
 
 payments.onSettled("SUBSCRIPTION", onPaymentSettled);

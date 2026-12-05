@@ -56,6 +56,11 @@ function toPayment(p) {
     provider: p.provider,
     phoneNumber: p.phoneNumber,
     customerMessage: p.customerMessage,
+    customer:
+      p.customerName || p.customerEmail
+        ? { name: p.customerName, email: p.customerEmail }
+        : null,
+    receiptNumber: p.receiptNumber ?? null,
     refundOfId: p.refundOfId,
     reference: p.referenceType
       ? { type: p.referenceType, id: p.referenceId }
@@ -309,6 +314,8 @@ async function requestDeposit(input, context = {}) {
     phoneNumber,
     provider,
     customerMessage,
+    customerName = null,
+    customerEmail = null,
     referenceType = null,
     referenceId = null,
     idempotencyKey = null,
@@ -403,6 +410,8 @@ async function requestDeposit(input, context = {}) {
           provider: route.provider,
           phoneNumber: msisdn,
           customerMessage: message,
+          customerName,
+          customerEmail,
           initiatedById,
           submittedAt: new Date(),
           nextCheckAt: soon(),
