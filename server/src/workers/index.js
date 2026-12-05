@@ -12,6 +12,7 @@ const handlersByQueue = {
   maintenance: require("../jobs/maintenance.job").handlers,
   marketing: require("../jobs/marketing.job").handlers,
   notifications: require("../jobs/announcement.job").handlers,
+  payments: require("../jobs/payments.job").handlers,
 };
 
 function startWorkers() {

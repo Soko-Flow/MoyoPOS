@@ -47,18 +47,6 @@ describe("public invitation routes", () => {
       .send({ token: "short" });
     assert.equal(bad.status, 422);
 
-    it("checks the token on decline", async () => {
-      const bad = await request(app)
-        .post("/api/v1/invitations/decline")
-        .send({ token: "short" });
-      assert.equal(bad.status, 422);
-
-      const extra = await request(app)
-        .post("/api/v1/invitations/decline")
-        .send({ token, reason: "no" });
-      assert.equal(extra.status, 422);
-    });
-
     const inUrl = await request(app).post(
       `/api/v1/invitations/lookup?token=${token}`,
     );
@@ -83,6 +71,18 @@ describe("public invitation routes", () => {
         .send(body);
       assert.equal(res.status, 422, JSON.stringify(body));
     }
+  });
+
+  it("checks the token on decline", async () => {
+    const bad = await request(app)
+      .post("/api/v1/invitations/decline")
+      .send({ token: "short" });
+    assert.equal(bad.status, 422);
+
+    const extra = await request(app)
+      .post("/api/v1/invitations/decline")
+      .send({ token, reason: "no" });
+    assert.equal(extra.status, 422);
   });
 });
 

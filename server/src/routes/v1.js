@@ -10,7 +10,15 @@ router.use(
   require("../modules/notifications/notifications.routes"),
 );
 router.use("/email", require("../modules/marketing/email.routes"));
+router.use(
+  "/webhooks/pawapay",
+  require("../modules/payments/routes/webhooks.routes"),
+);
 router.use("/webhooks", require("../modules/marketing/webhooks.routes"));
+router.use(
+  "/companies/:companyId/payments",
+  require("../modules/payments/routes/company-payments.routes"),
+);
 router.use(
   "/companies",
   require("../modules/companies/routes/companies.routes"),

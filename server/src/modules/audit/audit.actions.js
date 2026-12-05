@@ -16,6 +16,11 @@ const ACTIONS = Object.freeze({
   "plan.archived": "plan",
   "plan.restored": "plan",
   "plan.deleted": "plan",
+  "payments.account_connected": "payment_account",
+  "payments.account_updated": "payment_account",
+  "payments.account_disconnected": "payment_account",
+  "payments.deposit_requested": "payment",
+  "payments.refund_requested": "payment",
 });
 
 module.exports = { ACTIONS };

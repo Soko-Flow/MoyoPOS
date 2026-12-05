@@ -213,6 +213,7 @@ const schema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((value) => value === "true"),
+  PAYMENTS_ENCRYPTION_KEY: optionalString,
 });
 
 const result = schema.safeParse(process.env);

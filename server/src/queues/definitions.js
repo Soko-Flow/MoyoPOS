@@ -54,6 +54,16 @@ const QUEUES = {
       removeOnFail: { age: 7 * DAY },
     },
   },
+  payments: {
+    name: "payments",
+    concurrency: 2,
+    jobOptions: {
+      attempts: 5,
+      backoff: { type: "exponential", delay: 10_000 },
+      removeOnComplete: { age: DAY, count: 1000 },
+      removeOnFail: { age: 7 * DAY },
+    },
+  },
 };
 
 module.exports = { QUEUES };

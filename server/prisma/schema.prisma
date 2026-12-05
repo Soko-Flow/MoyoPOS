@@ -220,6 +220,44 @@ enum PlanStatus {
   ARCHIVED
 }
 
+enum PawapayEnvironment {
+  SANDBOX
+  PRODUCTION
+}
+
+enum PaymentAccountStatus {
+  ACTIVE
+  FAILING
+}
+
+enum PaymentKind {
+  DEPOSIT
+  PAYOUT
+  REFUND
+}
+
+enum PaymentPurpose {
+  SUBSCRIPTION
+  SALE
+}
+
+enum PaymentStatus {
+  CREATED
+  ACCEPTED
+  ENQUEUED
+  PROCESSING
+  IN_RECONCILIATION
+  COMPLETED
+  FAILED
+  REJECTED
+}
+
+enum PaymentEventSource {
+  INITIATION
+  CALLBACK
+  STATUS_CHECK
+}
+
 // =============================== MODELS ========================
 
 model User {
@@ -234,27 +272,31 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  role                    Role?                    @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  oauthAccounts           OAuthAccount[]
-  mfaMethods              UserMfaMethod[]
-  emailChallenges         EmailChallenge[]
-  sessions                AuthSession[]
-  passkeys                Passkey[]
-  recoveryCodes           RecoveryCode[]
-  devices                 UserDevice[]
-  webauthnChallenges      WebAuthnChallenge[]
-  mfaLogins               MfaLogin[]
-  actionApprovals         ActionApproval[]
-  notifications           Notification[]
-  notificationPreferences NotificationPreference[]
-  marketingConsent        MarketingConsent?
-  marketingCampaigns      MarketingCampaign[]
-  marketingDeliveries     MarketingDelivery[]
-  announcements           Announcement[]
-  companyMemberships      CompanyMember[]
-  companiesCreated        Company[]                @relation("CompanyCreatedBy")
-  invitationsSent         CompanyInvitation[]      @relation("InvitationSentBy")
-  plansCreated            Plan[]                   @relation("PlanCreatedBy")
+  role                     Role?                    @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  oauthAccounts            OAuthAccount[]
+  mfaMethods               UserMfaMethod[]
+  emailChallenges          EmailChallenge[]
+  sessions                 AuthSession[]
+  passkeys                 Passkey[]
+  recoveryCodes            RecoveryCode[]
+  devices                  UserDevice[]
+  webauthnChallenges       WebAuthnChallenge[]
+  mfaLogins                MfaLogin[]
+  actionApprovals          ActionApproval[]
+  notifications            Notification[]
+  notificationPreferences  NotificationPreference[]
+  marketingConsent         MarketingConsent?
+  marketingCampaigns       MarketingCampaign[]
+  marketingDeliveries      MarketingDelivery[]
+  announcements            Announcement[]
+  companyMemberships       CompanyMember[]
+  companiesCreated         Company[]                @relation("CompanyCreatedBy")
+  invitationsSent          CompanyInvitation[]      @relation("InvitationSentBy")
+  plansCreated             Plan[]                   @relation("PlanCreatedBy")
+  pawapayAccounts          PawapayAccount[]
+  payments                 Payment[]
+  pawapayAccountsConnected PawapayAccount[]         @relation("PawapayAccountConnectedBy")
+  paymentsInitiated        Payment[]                @relation("PaymentInitiatedBy")
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -666,6 +708,8 @@ model Company {
   secondaryCurrencies Currency[]          @default([])
   establishments      Establishment[]
   invitations         CompanyInvitation[]
+  pawapayAccount      PawapayAccount?
+  payments            Payment[]
 
   @@index([createdById])
   @@index([status])
@@ -822,4 +866,116 @@ model Plan {
   @@index([status, isPublic, sortOrder])
   @@index([createdById])
   @@map("plans")
+}
+
+model PawapayAccount {
+  id            String               @id @default(uuid())
+  companyId     String               @unique
+  environment   PawapayEnvironment
+  apiTokenBox   String
+  tokenHint     String
+  signingKeyId  String
+  signingKeyBox String
+  publicKey     String
+  signRequests  Boolean              @default(false)
+  status        PaymentAccountStatus @default(ACTIVE)
+  configuration Json?
+  lastCheckedAt DateTime?
+  lastError     String?
+  connectedById String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  connectedBy User?     @relation("PawapayAccountConnectedBy", fields: [connectedById], references: [id], onDelete: SetNull)
+  payments    Payment[]
+  user        User?     @relation(fields: [userId], references: [id])
+  userId      String?
+
+  @@index([connectedById])
+  @@map("pawapay_accounts")
+}
+
+model Payment {
+  id                    String             @id
+  kind                  PaymentKind
+  purpose               PaymentPurpose
+  environment           PawapayEnvironment
+  onPlatformAccount     Boolean
+  companyId             String?
+  pawapayAccountId      String?
+  refundOfId            String?
+  referenceType         String?
+  referenceId           String?
+  idempotencyKey        String?
+  amountMinor           BigInt
+  currency              Currency
+  country               String?
+  provider              String?
+  phoneNumber           String?
+  customerMessage       String?
+  status                PaymentStatus      @default(CREATED)
+  failureCode           String?
+  failureMessage        String?
+  providerTransactionId String?
+  initiatedById         String?
+  submittedAt           DateTime?
+  completedAt           DateTime?
+  settledAt             DateTime?
+  nextCheckAt           DateTime?
+  checkCount            Int                @default(0)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  company        Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  pawapayAccount PawapayAccount?      @relation(fields: [pawapayAccountId], references: [id], onDelete: SetNull)
+  refundOf       Payment?             @relation("PaymentRefunds", fields: [refundOfId], references: [id], onDelete: Restrict)
+  refunds        Payment[]            @relation("PaymentRefunds")
+  initiatedBy    User?                @relation("PaymentInitiatedBy", fields: [initiatedById], references: [id], onDelete: SetNull)
+  events         PaymentEvent[]
+  ledgerEntry    PlatformLedgerEntry?
+  user           User?                @relation(fields: [userId], references: [id])
+  userId         String?
+
+  @@unique([companyId, idempotencyKey])
+  @@index([companyId, createdAt])
+  @@index([pawapayAccountId, status])
+  @@index([refundOfId])
+  @@index([initiatedById])
+  @@index([referenceType, referenceId])
+  @@index([status, nextCheckAt])
+  @@index([status, settledAt])
+  @@map("payments")
+}
+
+model PaymentEvent {
+  id          String             @id @default(uuid())
+  paymentId   String
+  source      PaymentEventSource
+  status      PaymentStatus
+  failureCode String?
+  payload     Json?
+  occurredAt  DateTime           @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, occurredAt])
+  @@map("payment_events")
+}
+
+model PlatformLedgerEntry {
+  id          String             @id @default(uuid())
+  paymentId   String             @unique
+  kind        PaymentKind
+  amountMinor BigInt
+  currency    Currency
+  country     String?
+  provider    String?
+  environment PawapayEnvironment
+  occurredAt  DateTime           @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([environment, currency, occurredAt])
+  @@map("platform_ledger_entries")
 }

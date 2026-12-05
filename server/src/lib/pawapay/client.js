@@ -245,7 +245,7 @@ function createClient({
         query: { country, operationType },
       });
     },
-    
+
     async availability({ country, operationType } = {}) {
       return await request("GET", "/v2/availability", {
         query: { country, operationType },

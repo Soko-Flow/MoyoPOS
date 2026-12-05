@@ -185,13 +185,13 @@ async function verifySignature({
   let valid = false;
   try {
     valid = crypto.verify(
-      "shs256",
+      "sha256",
       Buffer.from(base, "utf8"),
       { key, dsaEncoding: "der" },
       Buffer.from(signature[2], "base64"),
     );
   } catch {
-    valid;
+    // A malformed key or signature is just an invalid signature (valid stays false).
   }
 
   return valid ? { valid: true, keyId: keyid } : fail("signature", keyid);

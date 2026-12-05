@@ -60,6 +60,12 @@ const EVENTS = Object.freeze({
   admin_plan_restored: event(INFO, OK, ["key"]),
   admin_plan_deleted: event(WARN, OK, ["key"]),
   excess_rate_limit_exceeded: event(WARN, FAIL, ["limiter", "path"]),
+  payment_account_connected: event(WARN, OK, ["environment", "replaced"]),
+  payment_account_disconnected: event(WARN, OK, ["environment"]),
+  payment_refund_requested: event(WARN, OK, ["amount", "currency"]),
+  payment_callback_rejected: event(CRITICAL, FAIL, ["reason"]),
+  payment_status_conflict: event(CRITICAL, FAIL, ["from", "to"]),
+  payment_amount_mismatch: event(CRITICAL, FAIL, ["kind"]),
   turnstile_fail: event(WARN, FAIL, ["path"]),
 });
 

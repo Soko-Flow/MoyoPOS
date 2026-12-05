@@ -12,6 +12,11 @@ async function registerSchedules() {
     { pattern: "* * * * *", tz: "Africa/Kigali" },
     { name: JOB_NAMES.MARKETING.START_DUE, data: {} },
   );
+  await getQueue("payments").upsertJobScheduler(
+    "payments-reconcile",
+    { pattern: "* * * * *", tz: "Africa/Kigali" },
+    { name: JOB_NAMES.PAYMENTS.RECONCILE, data: {} },
+  );
 }
 
 module.exports = { registerSchedules };

@@ -10,6 +10,8 @@ const messagingSchema = require("./messaging.schema");
 const messaging = require("./messaging.controller");
 const plansSchema = require("./plans.schema");
 const plans = require("./plans.controller");
+const paymentsSchema = require("./payments.schema");
+const payments = require("./payments.controller");
 
 const router = Router();
 
@@ -169,6 +171,21 @@ router.delete(
   requireRecentAuth(),
   validate(plansSchema.planParams),
   plans.deletePlan,
+);
+
+router.get("/payments", validate(paymentsSchema.list), payments.list);
+router.get(
+  "/payments/ledger",
+  validate(paymentsSchema.ledger),
+  payments.ledger,
+);
+router.get("/payments/wallet-balances", payments.walletBalances);
+router.get("/payments/callback-urls", payments.callbackUrls);
+router.get("/payments/:id", validate(paymentsSchema.params), payments.get);
+router.post(
+  "/payments/:id/check",
+  validate(paymentsSchema.params),
+  payments.check,
 );
 
 module.exports = router;

@@ -27,7 +27,15 @@ app.use(securityHeaders);
 app.use(corsMiddleware);
 app.use(compress);
 app.use(globalLimiter);
-app.use(express.json({ limit: "1mb" }));
+const PAWAPAY_CALLBACKS = "/api/v1/webhooks/pawapay/";
+app.use(
+  express.json({
+    limit: "1mb",
+    verify: (req, res, buf) => {
+      if (req.originalUrl.startsWith(PAWAPAY_CALLBACKS)) req.rawBody = buf;
+    },
+  }),
+);
 
 app.get("/health", (req, res) => {
   res.json({

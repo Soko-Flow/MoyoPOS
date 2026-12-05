@@ -66,7 +66,9 @@ const globalLimiter = limiter("global", {
   skip: (req) =>
     ((req.method === "GET" || req.method === "HEAD") &&
       (req.path === "/health" || req.path === "/ready")) ||
-    (req.method === "POST" && req.path === "/api/v1/webhooks/ses"),
+    (req.method === "POST" &&
+      (req.path === "/api/v1/webhooks/ses" ||
+        req.path.startsWith("/api/v1/webhooks/pawapay/"))),
 });
 
 const webhookLimiter = limiter("webhook", {
