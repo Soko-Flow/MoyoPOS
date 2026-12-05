@@ -49,7 +49,7 @@ describe("notification catalogue", () => {
   });
 
   it("only shows categories that have a type", () => {
-    assert.deepEqual(VISIBLE_CATEGORIES, ["SECURITY", "SYSTEM"]);
+    assert.deepEqual(VISIBLE_CATEGORIES, ["SECURITY", "SYSTEM", "BUSINESS"]);
   });
 });
 

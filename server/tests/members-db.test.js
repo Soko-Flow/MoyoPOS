@@ -22,6 +22,7 @@ const request = require("supertest");
 const app = require("../app");
 const { getPrisma, disconnectPrisma } = require("../src/lib/database");
 const { hashPassword } = require("../src/modules/auth/utils/password");
+const { TEST_PLAN, ensureTestPlan } = require("./helpers/plans");
 
 const PASSWORD = "Integration-Pass-01";
 const NEW_PASSWORD = "Staff-Member-Pass-01";
@@ -69,6 +70,7 @@ describe(
 
     before(async () => {
       const prisma = getPrisma();
+      await ensureTestPlan(prisma);
       const passwordHash = await hashPassword(PASSWORD);
       for (const who of ["owner", "manager", "stranger"]) {
         const user = await prisma.user.create({
@@ -91,6 +93,7 @@ describe(
         city: "Goma",
         currency: "USD",
         timezone: "Africa/Lubumbashi",
+        planKey: TEST_PLAN,
       });
       assert.equal(company.status, 201, JSON.stringify(company.body));
       companyId = company.body.data.id;
@@ -520,6 +523,7 @@ describe(
         city: "Bukavu",
         currency: "CDF",
         timezone: "Africa/Lubumbashi",
+        planKey: TEST_PLAN,
       });
       assert.equal(own.status, 201);
 

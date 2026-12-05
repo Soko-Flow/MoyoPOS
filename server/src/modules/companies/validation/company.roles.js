@@ -37,6 +37,7 @@ const PERMISSIONS = Object.freeze({
   REPORTS_VIEW: "reports.view",
   PAYMENTS_VIEW: "payments.view",
   EXPORTS_CREATE: "exports.create",
+  BILLING_MANAGE: "billing.manage",
 });
 
 const P = PERMISSIONS;
@@ -45,7 +46,10 @@ const ALL_PERMISSIONS = Object.freeze(Object.values(P));
 const ROLE_PERMISSIONS = Object.freeze({
   [COMPANY_ROLES.OWNER]: ALL_PERMISSIONS,
   [COMPANY_ROLES.MANAGER]: ALL_PERMISSIONS.filter(
-    (p) => p !== P.COMPANY_SETTINGS && p !== P.ESTABLISHMENTS_MANAGE,
+    (p) =>
+      p !== P.COMPANY_SETTINGS &&
+      p !== P.ESTABLISHMENTS_MANAGE &&
+      p !== P.BILLING_MANAGE,
   ),
   [COMPANY_ROLES.SUPERVISOR]: [
     P.COMPANY_VIEW,

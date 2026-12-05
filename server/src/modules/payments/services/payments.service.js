@@ -13,6 +13,7 @@ const config = require("../config/payments.config");
 const clients = require("./clients.service");
 const states = require("../config/payments.status");
 const pawapayConf = require("../config/pawapay.configuration");
+const limits = require("../../subscriptions/services/limits.service");
 
 const FIRST_CHECK_MS = 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -329,6 +330,7 @@ async function requestDeposit(input, context = {}) {
   if (onPlatformAccount) {
     client = pawapay.platform();
   } else {
+    await limits.ensureFeature(prisma, companyId, "mobileMoneyIntegration");
     account = await prisma.pawapayAccount.findUnique({ where: { companyId } });
     if (!account) throw clients.accountUnavailable();
     client = clients.forAccount(account);

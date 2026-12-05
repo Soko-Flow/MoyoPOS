@@ -20,6 +20,10 @@ router.use(
   require("../modules/payments/routes/company-payments.routes"),
 );
 router.use(
+  "/companies/:companyId/subscription",
+  require("../modules/subscriptions/subscriptions.routes"),
+);
+router.use(
   "/companies",
   require("../modules/companies/routes/companies.routes"),
 );

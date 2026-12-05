@@ -4,6 +4,8 @@ const { timezonesFor } = require("../../../utils/countries");
 const { recordEvent } = require("../../security/security.service");
 const { diff, writeAudit } = require("../../audit/audit.service");
 const { locate } = require("./establishments.service");
+const subscriptions = require("../../subscriptions/services/subscriptions.service");
+const limits = require("../../subscriptions/services/limits.service");
 const {
   COMPANY_ROLES,
   permissionsFor,
@@ -36,10 +38,11 @@ async function createCompany(userId, input, context) {
   // Most businesses have one place: create it with the business, so the
   // till and the plans (which count establishments) have one from the start.
   // The address lookup runs before the transaction.
+  const { planKey, ...fields } = input;
   const coordinates = await locate({
-    address: input.address,
-    city: input.city,
-    country: input.country,
+    address: fields.address,
+    city: fields.city,
+    country: fields.country,
   });
 
   const company = await getPrisma().$transaction(async (tx) => {
@@ -55,7 +58,7 @@ async function createCompany(userId, input, context) {
 
     const created = await tx.company.create({
       data: {
-        ...input,
+        ...fields,
         createdById: userId,
         members: {
           create: {
@@ -68,6 +71,16 @@ async function createCompany(userId, input, context) {
       },
       select: companySelect,
     });
+
+    await subscriptions.startForNewCompany(
+      tx,
+      created.id,
+      planKey,
+      userId,
+      context,
+    );
+    if (fields.secondaryCurrencies?.length)
+      await limits.ensureFeature(tx, created.id, "secondaryCurrencies");
 
     await writeAudit(
       tx,

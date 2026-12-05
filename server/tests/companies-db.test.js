@@ -28,6 +28,7 @@ const request = require("supertest");
 const app = require("../app");
 const { getPrisma, disconnectPrisma } = require("../src/lib/database");
 const { hashPassword } = require("../src/modules/auth/utils/password");
+const { TEST_PLAN, ensureTestPlan } = require("./helpers/plans");
 
 const PASSWORD = "Integration-Pass-01";
 const run = randomUUID().slice(0, 8);
@@ -46,6 +47,7 @@ const valid = {
   currency: "USD",
   timezone: "Africa/Lubumbashi",
   contactEmail: "",
+  planKey: TEST_PLAN,
 };
 
 const as = (who, method, path) =>
@@ -66,6 +68,7 @@ describe("companies against a real database", { skip: !hasDb }, () => {
 
   before(async () => {
     const prisma = getPrisma();
+    await ensureTestPlan(prisma);
     const passwordHash = await hashPassword(PASSWORD);
     for (const who of Object.keys(emails)) {
       const user = await prisma.user.create({

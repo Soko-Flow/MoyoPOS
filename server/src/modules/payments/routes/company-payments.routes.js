@@ -80,7 +80,11 @@ router.post(
 router.get("/:paymentId", view, validate(schema.paymentParams), controller.get);
 router.post(
   "/:paymentId/check",
-  view,
+  // Checking a payment that already exists works even when read-only.
+  requireCompany({
+    permission: PERMISSIONS.PAYMENTS_VIEW,
+    allowReadOnly: true,
+  }),
   validate(schema.paymentParams),
   controller.check,
 );

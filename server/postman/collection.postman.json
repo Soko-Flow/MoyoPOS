@@ -2570,7 +2570,8 @@
                   "if (Array.isArray(data)) console.table(data);",
                   "else console.log(data ?? pm.response.json().error);",
                   "const item = data[0];",
-                  "if (item?.id) pm.environment.set('planId', item.id);"
+                  "if (item?.id) pm.environment.set('planId', item.id);",
+                  "if (item?.key) pm.environment.set('planKey', item.key);"
                 ]
               }
             }
@@ -2731,7 +2732,7 @@
                 }
               }
             },
-            "description": "Creates the company and makes you its `OWNER`. `businessType`: RESTAURANT, HOTEL, BAR, SHOP, SUPERMARKET, PHARMACY, SALON, OTHER. `secondaryCurrencies` (up to 3) must be other currencies of the country. Saves `companyId`."
+            "description": "Creates the company and makes you its `OWNER`. `businessType`: RESTAURANT, HOTEL, BAR, SHOP, SUPERMARKET, PHARMACY, SALON, OTHER. `secondaryCurrencies` (up to 3) must be other currencies of the country. Saves `companyId`. Add `\"planKey\": \"{{planKey}}\"` to choose the plan (a trial starts when it has trial days); without it the first public plan is used. A plan without `secondaryCurrencies` refuses them (403 `PLAN_FEATURE_UNAVAILABLE`)."
           },
           "response": []
         },
@@ -4551,6 +4552,652 @@
       ]
     },
     {
+      "name": "Subscriptions",
+      "description": "A company's plan and its payments. Set `companyId` first; billing needs `billing.manage` (owners only). These routes keep working when the business is read-only.\n\n1. **Plans – List** saves the first plan's key in `planKey`. **Companies – Create** with `\"planKey\": \"{{planKey}}\"` starts its trial (without it, the first public plan).\n2. An admin sets the country's rate with **Admin – Set Exchange Rate** (not needed for USD companies).\n3. **Quote**, then **Checkout** with a pawaPay sandbox number in `paymentPhone`. The deposit goes to Moyo's own pawaPay account, so the platform callbacks must reach the server.\n\nUnpaid at the end of a period: 7 days of grace, then read-only (403 `SUBSCRIPTION_READ_ONLY` on changes). Reminders go to the owners 7, 3 and 1 days before the end. Over a plan limit: 403 `PLAN_LIMIT_REACHED`; a missing feature: 403 `PLAN_FEATURE_UNAVAILABLE`.",
+      "item": [
+        {
+          "name": "Subscription – Get",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription"
+              ]
+            },
+            "description": "Any member (`company.view`). `status`: TRIALING, ACTIVE, PAST_DUE (7 days of grace, full access), INCOMPLETE (never paid, same grace), READ_ONLY or CANCELED. `access` is FULL or READ_ONLY. Also `daysLeft`, `graceEndsAt`, `scheduledPlan`, `usage` against the plan's limits and a `pendingInvoice`. `data` is null for a company that has no plan yet."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscription – Quote",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/quote?kind=PERIOD&billingCycle={{billingCycle}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "quote"
+              ],
+              "query": [
+                {
+                  "key": "kind",
+                  "value": "PERIOD"
+                },
+                {
+                  "key": "billingCycle",
+                  "value": "{{billingCycle}}"
+                },
+                {
+                  "key": "planKey",
+                  "value": "{{planKey}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Needs `billing.manage` (owners). What the next period costs in USD and in the company's currency at the admin's exchange rate (rounded up to whole units), and when it would start and end. Without `planKey`: the scheduled plan, or the current one. 409 `EXCHANGE_RATE_MISSING` until an admin sets a rate for the country (not needed for USD). 409 `SUBSCRIPTION_NOT_DUE` more than 30 days before the end."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscription – Quote Upgrade",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/quote?kind=UPGRADE&planKey={{planKey}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "quote"
+              ],
+              "query": [
+                {
+                  "key": "kind",
+                  "value": "UPGRADE"
+                },
+                {
+                  "key": "planKey",
+                  "value": "{{planKey}}"
+                }
+              ]
+            },
+            "description": "The prorated difference to move to a dearer plan now, until the end of the paid period. Only for a paid, running plan (409 `UPGRADE_NOT_AVAILABLE` otherwise)."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscription – Checkout",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A new key per send. To test a retry, set subscriptionIdempotencyKey yourself and disable this line.",
+                  "pm.environment.set('subscriptionIdempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "if (body.data?.invoice?.id) pm.environment.set('invoiceId', body.data.invoice.id);",
+                  "if (body.data?.payment?.id) pm.environment.set('paymentId', body.data.payment.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{subscriptionIdempotencyKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/checkout",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "checkout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billingCycle\": \"{{billingCycle}}\",\n  \"phoneNumber\": \"{{paymentPhone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Pays for a period with mobile money on Moyo's pawaPay account. The PIN prompt goes to `phoneNumber`. Add `\"planKey\": \"{{planKey}}\"` to pay for another plan, and `provider` to skip the provider prediction. During a trial or an active period the new period starts when the current one ends. A smaller plan must fit the current usage (409 `PLAN_TOO_SMALL`). One payment at a time (409 `SUBSCRIPTION_PAYMENT_PENDING`). Saves `invoiceId` and `paymentId`; the result arrives by callback, or use **Invoices – Check Payment**."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscription – Upgrade",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A new key per send. To test a retry, set subscriptionIdempotencyKey yourself and disable this line.",
+                  "pm.environment.set('subscriptionIdempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "if (body.data?.invoice?.id) pm.environment.set('invoiceId', body.data.invoice.id);",
+                  "if (body.data?.payment?.id) pm.environment.set('paymentId', body.data.payment.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{subscriptionIdempotencyKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/upgrade",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "upgrade"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planKey\": \"{{planKey}}\",\n  \"phoneNumber\": \"{{paymentPhone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Pays the prorated difference; the plan switches as soon as the payment completes. Refused while a downgrade is scheduled (409 `PLAN_CHANGE_SCHEDULED`). Saves `invoiceId` and `paymentId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscription – Change Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/plan",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "plan"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planKey\": \"{{planKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs recent auth. No payment. During a trial or before the first payment: switches now. On a paid, running plan: a smaller plan is scheduled for the next renewal (`scheduledPlan`), a dearer one returns 409 `UPGRADE_REQUIRES_PAYMENT` (use Upgrade). A free plan switches now, or at the end of a paid period. A smaller plan must fit the current usage (409 `PLAN_TOO_SMALL`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscription – Cancel Scheduled Change",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/scheduled-change",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "scheduled-change"
+              ]
+            },
+            "description": "Keeps the current plan at the next renewal. 409 `PLAN_CHANGE_PAID` when the next period was already paid for the scheduled plan."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscription – Turn Off Renewal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "cancel"
+              ]
+            },
+            "description": "Needs recent auth. Stops the reminders; at the end of the period the business becomes read-only straight away (CANCELED, no grace). Paying again starts a new plan."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscription – Turn On Renewal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/resume",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "resume"
+              ]
+            },
+            "description": "Undoes Turn Off Renewal while the period is still running."
+          },
+          "response": []
+        },
+        {
+          "name": "Invoices – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "if (body.data?.[0]?.id) pm.environment.set('invoiceId', body.data[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/invoices?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "invoices"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Newest first. `kind` PERIOD or UPGRADE, `status` PENDING, PAID or FAILED, the USD and local amounts and the exchange rate used."
+          },
+          "response": []
+        },
+        {
+          "name": "Invoices – Get",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/invoices/{{invoiceId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "invoices",
+                "{{invoiceId}}"
+              ]
+            },
+            "description": "One invoice."
+          },
+          "response": []
+        },
+        {
+          "name": "Invoices – Check Payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/subscription/invoices/{{invoiceId}}/check",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "subscription",
+                "invoices",
+                "{{invoiceId}}",
+                "check"
+              ]
+            },
+            "description": "Asks pawaPay for the payment's status now and applies it, instead of waiting for the callback. Works while the business is read-only."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Admin",
       "description": "System admin tools. Every route needs a `SYSTEM_ADMIN` user (create one with `npm run admin:create -- --email … --name …`) signed in with a passkey or 2FA, or stepped up with a passkey/authenticator re-auth: otherwise 403 `FORBIDDEN` (recorded as `authz_fail`) or 403 `STRONG_AUTH_REQUIRED`. Changes also need recent auth (403 `REAUTH_REQUIRED`). Admins can't act on their own account (400 `CANNOT_TARGET_SELF`), and the last active admin can't be removed (409 `LAST_ADMIN`).\n\nSet `adminTargetUserId` to the user to manage (**Admin – List Users** saves the first result that isn't you).",
       "auth": {
@@ -6113,6 +6760,102 @@
               "path": ["api", "v1", "admin", "plans", "{{planId}}"]
             },
             "description": "Needs recent auth. Refused for a plan that is in use; archive it instead."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – List Exchange Rates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "if (Array.isArray(body.data)) console.table(body.data);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/exchange-rates",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "exchange-rates"]
+            },
+            "description": "Local units per 1 USD, one per country. Subscriptions are charged in the company's currency at this rate."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Set Exchange Rate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 or 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "if (body.data?.approval?.id) pm.environment.set('approvalId', body.data.approval.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/exchange-rates/{{exchangeRateCountry}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "exchange-rates",
+                "{{exchangeRateCountry}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currency\": \"{{exchangeRateCurrency}}\",\n  \"rate\": \"{{exchangeRate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs recent auth and an approval. The first call returns 202 with an approval (saved in `approvalId`): approve it under Security – Approvals, then send again with `\"approvalId\": \"{{approvalId}}\"` in the body. `currency` must be a currency of the country other than USD; `rate` has at most 6 decimals (e.g. `\"2850\"` CDF per USD)."
           },
           "response": []
         },

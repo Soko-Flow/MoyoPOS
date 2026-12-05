@@ -6,6 +6,7 @@ const renderPasskeyChangedEmail = require("./templates/passkey-changed");
 const renderMfaChangedEmail = require("./templates/mfa-changed");
 const renderAccountDeletedEmail = require("./templates/account-deleted");
 const renderCompanyInvitationEmail = require("./templates/company-invitation");
+const renderSubscriptionNoticeEmail = require("./templates/subscription-notice");
 
 const templates = {
   "account-deleted": renderAccountDeletedEmail,
@@ -15,6 +16,7 @@ const templates = {
   "password-changed": renderPasswordChangedEmail,
   "passkey-changed": renderPasskeyChangedEmail,
   "mfa-changed": renderMfaChangedEmail,
+  "subscription-notice": renderSubscriptionNoticeEmail,
 };
 
 function renderEmail(payload) {

@@ -11,6 +11,7 @@ const { hashPassword } = require("../../auth/utils/password");
 const { formatTime } = require("../../auth/services/session.service");
 const { recordEvent } = require("../../security/security.service");
 const { writeAudit } = require("../../audit/audit.service");
+const limits = require("../../subscriptions/services/limits.service");
 const {
   ensureCanManage,
   findBusinessRole,
@@ -158,9 +159,10 @@ async function createInvitation(company, actorUserId, input, context) {
 
     const pending = await tx.companyInvitation.findFirst({
       where: { companyId: company.id, email: input.email, status: "PENDING" },
-      select: { id: true },
+      select: { id: true, expiresAt: true },
     });
-    if (!pending) {
+    // A new or expired invitation takes a seat on the plan again.
+    if (!pending || pending.expiresAt <= new Date()) {
       const count = await tx.companyInvitation.count({
         where: {
           companyId: company.id,
@@ -174,6 +176,7 @@ async function createInvitation(company, actorUserId, input, context) {
           { statusCode: 409, code: "INVITATION_LIMIT" },
         );
       }
+      await limits.ensureCanAdd(tx, company.id, "members");
     }
 
     const data = {
@@ -256,6 +259,9 @@ async function resendInvitation(company, actorUserId, invitationId, context) {
         details: { retryAfterSeconds: Math.ceil(wait / 1000) },
       });
     }
+    // An expired invitation no longer counts, so sending it again takes a seat.
+    if (current.expiresAt <= new Date())
+      await limits.ensureCanAdd(tx, company.id, "members");
 
     const invitation = await tx.companyInvitation.update({
       where: { id: invitationId },

@@ -220,6 +220,31 @@ enum PlanStatus {
   ARCHIVED
 }
 
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  READ_ONLY
+  CANCELED
+  INCOMPLETE
+}
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum SubscriptionInvoiceKind {
+  PERIOD
+  UPGRADE
+}
+
+enum SubscriptionInvoiceStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
 enum PawapayEnvironment {
   SANDBOX
   PRODUCTION
@@ -272,31 +297,33 @@ model User {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  role                     Role?                    @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  oauthAccounts            OAuthAccount[]
-  mfaMethods               UserMfaMethod[]
-  emailChallenges          EmailChallenge[]
-  sessions                 AuthSession[]
-  passkeys                 Passkey[]
-  recoveryCodes            RecoveryCode[]
-  devices                  UserDevice[]
-  webauthnChallenges       WebAuthnChallenge[]
-  mfaLogins                MfaLogin[]
-  actionApprovals          ActionApproval[]
-  notifications            Notification[]
-  notificationPreferences  NotificationPreference[]
-  marketingConsent         MarketingConsent?
-  marketingCampaigns       MarketingCampaign[]
-  marketingDeliveries      MarketingDelivery[]
-  announcements            Announcement[]
-  companyMemberships       CompanyMember[]
-  companiesCreated         Company[]                @relation("CompanyCreatedBy")
-  invitationsSent          CompanyInvitation[]      @relation("InvitationSentBy")
-  plansCreated             Plan[]                   @relation("PlanCreatedBy")
-  pawapayAccounts          PawapayAccount[]
-  payments                 Payment[]
-  pawapayAccountsConnected PawapayAccount[]         @relation("PawapayAccountConnectedBy")
-  paymentsInitiated        Payment[]                @relation("PaymentInitiatedBy")
+  role                        Role?                    @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  oauthAccounts               OAuthAccount[]
+  mfaMethods                  UserMfaMethod[]
+  emailChallenges             EmailChallenge[]
+  sessions                    AuthSession[]
+  passkeys                    Passkey[]
+  recoveryCodes               RecoveryCode[]
+  devices                     UserDevice[]
+  webauthnChallenges          WebAuthnChallenge[]
+  mfaLogins                   MfaLogin[]
+  actionApprovals             ActionApproval[]
+  notifications               Notification[]
+  notificationPreferences     NotificationPreference[]
+  marketingConsent            MarketingConsent?
+  marketingCampaigns          MarketingCampaign[]
+  marketingDeliveries         MarketingDelivery[]
+  announcements               Announcement[]
+  companyMemberships          CompanyMember[]
+  companiesCreated            Company[]                @relation("CompanyCreatedBy")
+  invitationsSent             CompanyInvitation[]      @relation("InvitationSentBy")
+  plansCreated                Plan[]                   @relation("PlanCreatedBy")
+  pawapayAccounts             PawapayAccount[]
+  payments                    Payment[]
+  pawapayAccountsConnected    PawapayAccount[]         @relation("PawapayAccountConnectedBy")
+  paymentsInitiated           Payment[]                @relation("PaymentInitiatedBy")
+  subscriptionInvoicesCreated SubscriptionInvoice[]    @relation("SubscriptionInvoiceCreatedBy")
+  exchangeRatesUpdated        ExchangeRate[]           @relation("ExchangeRateUpdatedBy")
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -703,13 +730,15 @@ model Company {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  createdBy           User?               @relation("CompanyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  members             CompanyMember[]
-  secondaryCurrencies Currency[]          @default([])
-  establishments      Establishment[]
-  invitations         CompanyInvitation[]
-  pawapayAccount      PawapayAccount?
-  payments            Payment[]
+  createdBy            User?                 @relation("CompanyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  members              CompanyMember[]
+  secondaryCurrencies  Currency[]            @default([])
+  establishments       Establishment[]
+  invitations          CompanyInvitation[]
+  pawapayAccount       PawapayAccount?
+  payments             Payment[]
+  subscription         Subscription?
+  subscriptionInvoices SubscriptionInvoice[]
 
   @@index([createdById])
   @@index([status])
@@ -861,7 +890,10 @@ model Plan {
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
-  createdBy User? @relation("PlanCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy              User?                 @relation("PlanCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  subscriptions          Subscription[]        @relation("SubscriptionPlan")
+  scheduledSubscriptions Subscription[]        @relation("SubscriptionScheduledPlan")
+  invoices               SubscriptionInvoice[]
 
   @@index([status, isPublic, sortOrder])
   @@index([createdById])
@@ -927,15 +959,16 @@ model Payment {
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
-  company        Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  pawapayAccount PawapayAccount?      @relation(fields: [pawapayAccountId], references: [id], onDelete: SetNull)
-  refundOf       Payment?             @relation("PaymentRefunds", fields: [refundOfId], references: [id], onDelete: Restrict)
-  refunds        Payment[]            @relation("PaymentRefunds")
-  initiatedBy    User?                @relation("PaymentInitiatedBy", fields: [initiatedById], references: [id], onDelete: SetNull)
-  events         PaymentEvent[]
-  ledgerEntry    PlatformLedgerEntry?
-  user           User?                @relation(fields: [userId], references: [id])
-  userId         String?
+  company             Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  pawapayAccount      PawapayAccount?      @relation(fields: [pawapayAccountId], references: [id], onDelete: SetNull)
+  refundOf            Payment?             @relation("PaymentRefunds", fields: [refundOfId], references: [id], onDelete: Restrict)
+  refunds             Payment[]            @relation("PaymentRefunds")
+  initiatedBy         User?                @relation("PaymentInitiatedBy", fields: [initiatedById], references: [id], onDelete: SetNull)
+  events              PaymentEvent[]
+  ledgerEntry         PlatformLedgerEntry?
+  subscriptionInvoice SubscriptionInvoice?
+  user                User?                @relation(fields: [userId], references: [id])
+  userId              String?
 
   @@unique([companyId, idempotencyKey])
   @@index([companyId, createdAt])
@@ -978,4 +1011,79 @@ model PlatformLedgerEntry {
 
   @@index([environment, currency, occurredAt])
   @@map("platform_ledger_entries")
+}
+
+model Subscription {
+  id                 String             @id @default(uuid())
+  companyId          String             @unique
+  planId             String
+  status             SubscriptionStatus
+  billingCycle       BillingCycle?
+  trialEndsAt        DateTime?
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean            @default(false)
+  scheduledPlanId    String?
+  reminderStage      Int                @default(0)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  company       Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan          Plan                  @relation("SubscriptionPlan", fields: [planId], references: [id], onDelete: Restrict)
+  scheduledPlan Plan?                 @relation("SubscriptionScheduledPlan", fields: [scheduledPlanId], references: [id], onDelete: SetNull)
+  invoices      SubscriptionInvoice[]
+
+  @@index([planId])
+  @@index([scheduledPlanId])
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+model SubscriptionInvoice {
+  id             String                    @id @default(uuid())
+  subscriptionId String
+  companyId      String
+  kind           SubscriptionInvoiceKind
+  planId         String
+  billingCycle   BillingCycle
+  amountUsdCents Int
+  currency       Currency
+  exchangeRate   Decimal                   @db.Decimal(20, 6)
+  amountMinor    BigInt
+  status         SubscriptionInvoiceStatus @default(PENDING)
+  basePeriodEnd  DateTime?
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  paidAt         DateTime?
+  paymentId      String?                   @unique
+  createdById    String?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan         Plan         @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payment      Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  createdBy    User?        @relation("SubscriptionInvoiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([subscriptionId, createdAt])
+  @@index([companyId, createdAt])
+  @@index([planId])
+  @@index([createdById])
+  @@index([status])
+  @@map("subscription_invoices")
+}
+
+model ExchangeRate {
+  country     Country  @id
+  currency    Currency
+  rate        Decimal  @db.Decimal(20, 6)
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation("ExchangeRateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("exchange_rates")
 }

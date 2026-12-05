@@ -10,6 +10,7 @@ const { seal } = require("../config/payments.crypto");
 const pawapayConf = require("../config/pawapay.configuration");
 const clients = require("./clients.service");
 const states = require("../config/payments.status");
+const limits = require("../../subscriptions/services/limits.service");
 
 const LIVE_CACHE_MS = 60_000;
 const liveCache = new Map();
@@ -119,6 +120,7 @@ async function connectAccount(
   actorUserId,
   context,
 ) {
+  await limits.ensureFeature(getPrisma(), companyId, "mobileMoneyIntegration");
   config.encryptionKey();
   const configuration = await probe(
     pawapay.createClient({

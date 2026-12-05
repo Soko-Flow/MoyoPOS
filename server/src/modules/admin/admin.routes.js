@@ -12,6 +12,8 @@ const plansSchema = require("./plans.schema");
 const plans = require("./plans.controller");
 const paymentsSchema = require("./payments.schema");
 const payments = require("./payments.controller");
+const ratesSchema = require("./exchange-rates.schema");
+const rates = require("./exchange-rates.controller");
 
 const router = Router();
 
@@ -171,6 +173,14 @@ router.delete(
   requireRecentAuth(),
   validate(plansSchema.planParams),
   plans.deletePlan,
+);
+
+router.get("/exchange-rates", rates.list);
+router.put(
+  "/exchange-rates/:country",
+  requireRecentAuth(),
+  validate(ratesSchema.setRate),
+  rates.set,
 );
 
 router.get("/payments", validate(paymentsSchema.list), payments.list);

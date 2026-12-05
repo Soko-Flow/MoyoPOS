@@ -39,6 +39,7 @@ describe("company roles", () => {
       const permissions = permissionsFor(role);
       assert.ok(!permissions.includes(P.COMPANY_SETTINGS), role);
       assert.ok(!permissions.includes(P.ESTABLISHMENTS_MANAGE), role);
+      assert.ok(!permissions.includes(P.BILLING_MANAGE), role);
     }
     assert.ok(permissionsFor(R.MANAGER).includes(P.MEMBERS_MANAGE));
   });

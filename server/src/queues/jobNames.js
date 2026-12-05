@@ -12,5 +12,6 @@ module.exports = {
     RECONCILE: "reconcile-payments",
     SETTLE: "settle-payment",
     REFRESH_ACCOUNTS: "refresh-payment-accounts",
+    SUBSCRIPTIONS_TICK: "subscriptions-tick",
   },
 };

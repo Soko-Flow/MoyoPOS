@@ -3,6 +3,7 @@ const geocoder = require("../../../lib/geocoder");
 const { AppError } = require("../../../errors");
 const { isUniqueViolation } = require("../../../lib/prismaErrors");
 const { diff, writeAudit } = require("../../audit/audit.service");
+const limits = require("../../subscriptions/services/limits.service");
 
 const establishmentSelect = {
   id: true,
@@ -79,6 +80,7 @@ async function createEstablishment(companyId, userId, input, context) {
 
   try {
     return await prisma.$transaction(async (tx) => {
+      await limits.ensureCanAdd(tx, companyId, "establishments");
       const created = await tx.establishment.create({
         data: { ...input, city, ...coordinates, companyId },
         select: establishmentSelect,
@@ -146,6 +148,8 @@ async function updateEstablishment(
         select: establishmentSelect,
       });
       if (!before) throw notFound();
+      if (input.isActive === true && !before.isActive)
+        await limits.ensureCanAdd(tx, companyId, "establishments");
 
       const after = await tx.establishment.update({
         where: { id: establishmentId },

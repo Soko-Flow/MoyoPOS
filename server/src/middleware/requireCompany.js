@@ -4,8 +4,14 @@ const { uuid } = require("../utils/validators");
 const {
   permissionsFor,
 } = require("../modules/companies/validation/company.roles");
+const {
+  effectiveStatus,
+  isReadOnly,
+} = require("../modules/subscriptions/subscriptions.rules");
 const { recordEvent } = require("../modules/security/security.service");
 const clientContext = require("../utils/clientContext");
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const notFound = () =>
   new AppError("Company not found", {
@@ -21,7 +27,11 @@ const denied = (req, companyId, required) =>
     metadata: { path: req.originalUrl.split("?")[0], required },
   });
 
-function requireCompany({ permission } = {}) {
+/**
+ * `allowReadOnly` lets a route change data while the subscription is
+ * read-only (billing, and what a business needs to fit a smaller plan).
+ */
+function requireCompany({ permission, allowReadOnly = false } = {}) {
   return async function companyContext(req, res, next) {
     const companyId = req.params.companyId ?? req.get("x-company-id");
     if (!uuid.safeParse(companyId).success) throw notFound();
@@ -31,7 +41,18 @@ function requireCompany({ permission } = {}) {
       select: {
         status: true,
         role: { select: { key: true } },
-        company: { select: { status: true } },
+        company: {
+          select: {
+            status: true,
+            subscription: {
+              select: {
+                status: true,
+                currentPeriodEnd: true,
+                cancelAtPeriodEnd: true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -54,11 +75,22 @@ function requireCompany({ permission } = {}) {
       throw new ForbiddenError();
     }
 
+    const subscription = effectiveStatus(member.company.subscription);
+    const readOnly = isReadOnly(subscription);
+    if (readOnly && !allowReadOnly && !SAFE_METHODS.has(req.method)) {
+      throw new AppError("Your plan has ended. Renew it to make changes.", {
+        statusCode: 403,
+        code: "SUBSCRIPTION_READ_ONLY",
+        details: { status: subscription },
+      });
+    }
+
     req.company = {
       id: companyId,
       status: member.company.status,
       role: member.role.key,
       permissions,
+      subscription: subscription ? { status: subscription, readOnly } : null,
     };
     req.user.companyId = companyId;
     next();

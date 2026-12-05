@@ -210,27 +210,6 @@ async function update(admin, id, body, context) {
     );
     if (pending) return pending;
   }
-  if (priceChanged) {
-    const pending = await approvalStep(
-      admin,
-      body,
-      PRICE_CHANGE,
-      payload,
-      {
-        title: "Change plan price",
-        plan: current.name,
-        monthly: `${current.monthlyPriceCents} → ${data.monthlyPriceCents ?? current.monthlyPriceCents} USD cents`,
-        yearly: `${current.yearlyPriceCents ?? "none"} → ${
-          data.yearlyPriceCents === undefined
-            ? (current.yearlyPriceCents ?? "none")
-            : (data.yearlyPriceCents ?? "none")
-        } USD cents`,
-      },
-      context,
-    );
-    if (pending) return pending;
-  }
-
   await prisma.$transaction(async (tx) => {
     if (priceChanged) {
       await consume(admin, approvalId, PRICE_CHANGE, payload, context)(tx);

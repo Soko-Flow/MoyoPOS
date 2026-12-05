@@ -58,12 +58,20 @@ router.get(
 );
 router.patch(
   "/:companyId/establishments/:establishmentId",
-  requireCompany({ permission: PERMISSIONS.ESTABLISHMENTS_MANAGE }),
+  // Stays open when read-only, so a location can be closed to fit a plan.
+  requireCompany({
+    permission: PERMISSIONS.ESTABLISHMENTS_MANAGE,
+    allowReadOnly: true,
+  }),
   validate(schema.updateEstablishment),
   establishments.update,
 );
 
-const member = requireCompany({ permission: PERMISSIONS.COMPANY_VIEW });
+// A member's own profile and PIN stay editable when the plan is read-only.
+const member = requireCompany({
+  permission: PERMISSIONS.COMPANY_VIEW,
+  allowReadOnly: true,
+});
 
 router.get(
   "/:companyId/me",
@@ -94,6 +102,11 @@ router.get(
 const manageMembers = requireCompany({
   permission: PERMISSIONS.MEMBERS_MANAGE,
 });
+// Removing people stays possible when read-only, to fit a smaller plan.
+const removeMembers = requireCompany({
+  permission: PERMISSIONS.MEMBERS_MANAGE,
+  allowReadOnly: true,
+});
 
 router.get(
   "/:companyId/members",
@@ -110,7 +123,7 @@ router.patch(
 );
 router.delete(
   "/:companyId/members/:memberId",
-  manageMembers,
+  removeMembers,
   requireRecentAuth(),
   validate(membersSchema.member),
   members.remove,
@@ -138,7 +151,7 @@ router.post(
 );
 router.delete(
   "/:companyId/invitations/:invitationId",
-  manageMembers,
+  removeMembers,
   validate(membersSchema.invitation),
   members.cancelInvitation,
 );

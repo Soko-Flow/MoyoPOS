@@ -1,5 +1,6 @@
 const SECURITY = "SECURITY";
 const SYSTEM = "SYSTEM";
+const BUSINESS = "BUSINESS";
 const LOW = "LOW";
 const NORMAL = "NORMAL";
 const HIGH = "HIGH";
@@ -30,6 +31,7 @@ const CATEGORIES = Object.freeze({
 });
 
 const SECURITY_LINK = "/app/settings/security/";
+const BILLING_LINK = "/app/settings/billing";
 const NOT_YOU = "If this wasn't you, change your password now.";
 
 const PLATFORMS = { windows: "Windows", macos: "macOS", linux: "Linux" };
@@ -140,6 +142,75 @@ const TYPES = Object.freeze({
       title: title ?? "Announcement",
       body: body ?? "",
       link: link ?? null,
+    }),
+  ),
+
+  "billing.renewal_due": type(
+    BUSINESS,
+    NORMAL,
+    ["company", "planName", "daysLeft", "trial", "endsAt"],
+    ({ company, planName, daysLeft, trial }) => {
+      const days = `${daysLeft} day${daysLeft === 1 ? "" : "s"}`;
+      return {
+        title: trial ? `Trial ends in ${days}` : `Plan ends in ${days}`,
+        body: `Pay for ${planName ?? "your plan"} to keep ${company ?? "your business"} running.`,
+        link: BILLING_LINK,
+      };
+    },
+  ),
+
+  "billing.past_due": type(
+    BUSINESS,
+    HIGH,
+    ["company", "planName", "graceEndsAt"],
+    ({ company, graceEndsAt }) => ({
+      title: "Payment overdue",
+      body: `Pay before ${graceEndsAt ?? "the grace period ends"} or ${company ?? "your business"} becomes read-only.`,
+      link: BILLING_LINK,
+    }),
+  ),
+
+  "billing.read_only": type(
+    BUSINESS,
+    HIGH,
+    ["company", "planName"],
+    ({ company }) => ({
+      title: "Your business is read-only",
+      body: `${company ?? "Your business"} can't make sales or changes until the plan is paid.`,
+      link: BILLING_LINK,
+    }),
+  ),
+
+  "billing.canceled": type(
+    BUSINESS,
+    HIGH,
+    ["company", "planName"],
+    ({ company }) => ({
+      title: "Plan ended",
+      body: `${company ?? "Your business"} is read-only. Pay for a plan to continue.`,
+      link: BILLING_LINK,
+    }),
+  ),
+
+  "billing.payment_succeeded": type(
+    BUSINESS,
+    NORMAL,
+    ["company", "planName", "amount", "periodEnd"],
+    ({ planName, amount, periodEnd }) => ({
+      title: "Payment received",
+      body: `${amount ?? "Your payment"} for ${planName ?? "your plan"}.${periodEnd ? ` Paid until ${periodEnd}.` : ""}`,
+      link: BILLING_LINK,
+    }),
+  ),
+
+  "billing.payment_failed": type(
+    BUSINESS,
+    HIGH,
+    ["company", "planName", "amount"],
+    ({ planName, amount }) => ({
+      title: "Payment failed",
+      body: `${amount ?? "The payment"} for ${planName ?? "your plan"} didn't go through. Try again.`,
+      link: BILLING_LINK,
     }),
   ),
 });

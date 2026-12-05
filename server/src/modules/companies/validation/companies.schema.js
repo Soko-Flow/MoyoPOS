@@ -59,6 +59,13 @@ exports.create = z.object({
       timezone,
       contactEmail: emptyToUndefined(email.optional()),
       contactPhone: emptyToUndefined(phone.optional()),
+      // Plan key from GET /plans. Without it the first public plan is used.
+      planKey: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z][a-z0-9-]{1,31}$/, "Invalid plan")
+        .optional(),
     })
     .strict()
     .superRefine((body, ctx) => {

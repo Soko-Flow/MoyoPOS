@@ -131,6 +131,7 @@ const app = require("../app");
 const { getPrisma, disconnectPrisma } = require("../src/lib/database");
 const { hashPassword } = require("../src/modules/auth/utils/password");
 const payments = require("../src/modules/payments/services/payments.service");
+const { TEST_PLAN, ensureTestPlan } = require("./helpers/plans");
 
 const PASSWORD = "Integration-Pass-01";
 const TOKEN = "pawapay-sandbox-token-0123456789-abcd";
@@ -163,6 +164,7 @@ describe("payments without a session", () => {
 describe("payments against a real database", { skip: !hasDb }, () => {
   before(async () => {
     const prisma = getPrisma();
+    await ensureTestPlan(prisma);
     const user = await prisma.user.create({
       data: {
         name: "Payments owner",
@@ -191,6 +193,7 @@ describe("payments against a real database", { skip: !hasDb }, () => {
       city: "Goma",
       currency: "USD",
       timezone: "Africa/Lubumbashi",
+      planKey: TEST_PLAN,
     });
     assert.equal(company.status, 201);
     state.companyId = company.body.data.id;

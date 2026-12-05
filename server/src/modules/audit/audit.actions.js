@@ -21,6 +21,14 @@ const ACTIONS = Object.freeze({
   "payments.account_disconnected": "payment_account",
   "payments.deposit_requested": "payment",
   "payments.refund_requested": "payment",
+  "subscription.started": "subscription",
+  "subscription.paid": "subscription",
+  "subscription.plan_changed": "subscription",
+  "subscription.change_scheduled": "subscription",
+  "subscription.change_canceled": "subscription",
+  "subscription.renewal_canceled": "subscription",
+  "subscription.renewal_resumed": "subscription",
+  "exchange_rate.updated": "exchange_rate",
 });
 
 module.exports = { ACTIONS };

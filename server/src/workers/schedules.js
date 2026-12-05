@@ -22,6 +22,11 @@ async function registerSchedules() {
     { pattern: "15 3 * * *", tz: "Africa/Kigali" },
     { name: JOB_NAMES.PAYMENTS.REFRESH_ACCOUNTS, data: {} },
   );
+  await getQueue("payments").upsertJobScheduler(
+    "subscriptions-tick",
+    { pattern: "5 * * * *", tz: "Africa/Kigali" },
+    { name: JOB_NAMES.PAYMENTS.SUBSCRIPTIONS_TICK, data: {} },
+  );
 }
 
 module.exports = { registerSchedules };

@@ -59,6 +59,7 @@ const EVENTS = Object.freeze({
   admin_plan_archived: event(WARN, OK, ["key"]),
   admin_plan_restored: event(INFO, OK, ["key"]),
   admin_plan_deleted: event(WARN, OK, ["key"]),
+  admin_exchange_rate_updated: event(WARN, OK, ["country", "currency"]),
   excess_rate_limit_exceeded: event(WARN, FAIL, ["limiter", "path"]),
   payment_account_connected: event(WARN, OK, ["environment", "replaced"]),
   payment_account_disconnected: event(WARN, OK, ["environment"]),
