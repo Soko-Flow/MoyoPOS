@@ -130,12 +130,3 @@ exports.joinInvitation = z.object({
     })
     .strict(),
 });
-exports.joinInvitation = z.object({
-  body: z
-    .object({
-      token,
-      phone: emptyToUndefined(phone.optional()),
-      pin,
-    })
-    .strict(),
-});

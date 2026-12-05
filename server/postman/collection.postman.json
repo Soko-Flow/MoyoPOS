@@ -699,6 +699,56 @@
           "response": []
         },
         {
+          "name": "Update Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "me"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{registerName}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Changes the signed-in user's name (`name`, up to 100 characters)."
+          },
+          "response": []
+        },
+        {
           "name": "List Sessions",
           "event": [
             {
@@ -2504,6 +2554,1842 @@
       ]
     },
     {
+      "name": "Plans",
+      "description": "The public plan list shown on sign-up and in billing. No sign-in needed.",
+      "item": [
+        {
+          "name": "Plans – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "if (Array.isArray(data)) console.table(data);",
+                  "else console.log(data ?? pm.response.json().error);",
+                  "const item = data[0];",
+                  "if (item?.id) pm.environment.set('planId', item.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/plans",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "plans"]
+            },
+            "description": "Public, active plans in display order, with prices in USD and their limits."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Companies",
+      "description": "Businesses, their locations and the signed-in member's own membership. Sign in first.\n\n**Companies – Create** (or **List**) saves `companyId`; the location requests save `establishmentId`. Currency and timezone must belong to the country (**Companies – Options** lists them). Role permissions decide what each member can call (403 `FORBIDDEN` otherwise).",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Companies – Options",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/options",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "options"]
+            },
+            "description": "Countries with their currencies and timezones, and the business types, for the create form."
+          },
+          "response": []
+        },
+        {
+          "name": "Companies – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "if (Array.isArray(data)) console.table(data);",
+                  "else console.log(data ?? pm.response.json().error);",
+                  "const item = pm.environment.get('companyId') ? null : data?.[0];",
+                  "if (item?.id) pm.environment.set('companyId', item.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies"]
+            },
+            "description": "The companies the user belongs to, with their role. Saves the first one as `companyId` when it's empty."
+          },
+          "response": []
+        },
+        {
+          "name": "Companies – Create",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "const id = body.data?.id;",
+                  "if (id) pm.environment.set('companyId', id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Boutique Goma\",\n  \"businessType\": \"SHOP\",\n  \"country\": \"CD\",\n  \"city\": \"Goma\",\n  \"address\": \"Avenue du Lac 12\",\n  \"currency\": \"USD\",\n  \"secondaryCurrencies\": [\n    \"CDF\"\n  ],\n  \"timezone\": \"Africa/Lubumbashi\",\n  \"contactEmail\": \"\",\n  \"contactPhone\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Creates the company and makes you its `OWNER`. `businessType`: RESTAURANT, HOTEL, BAR, SHOP, SUPERMARKET, PHARMACY, SALON, OTHER. `secondaryCurrencies` (up to 3) must be other currencies of the country. Saves `companyId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Companies – Get",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Companies – Update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Boutique Goma Centre\",\n  \"city\": \"Goma\",\n  \"address\": \"\",\n  \"contactPhone\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs `company.settings`. Send at least one of `name`, `businessType`, `city`, `address`, `timezone`, `contactEmail`, `contactPhone`; `\"\"` clears the optional ones. Country and currency can't change."
+          },
+          "response": []
+        },
+        {
+          "name": "Companies – Audit Log",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/audit-logs?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}", "audit-logs"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Needs `audit.view`. Business changes (settings, members, invitations, payments), newest first."
+          },
+          "response": []
+        },
+        {
+          "name": "Establishments – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "if (Array.isArray(data)) console.table(data);",
+                  "else console.log(data ?? pm.response.json().error);",
+                  "const item = pm.environment.get('establishmentId') ? null : data?.[0];",
+                  "if (item?.id) pm.environment.set('establishmentId', item.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/establishments",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "establishments"
+              ],
+              "query": [
+                {
+                  "key": "active",
+                  "value": "true",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The company's locations. `?active=true|false` filters. Saves the first one as `establishmentId` when it's empty."
+          },
+          "response": []
+        },
+        {
+          "name": "Establishments – Create",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "const id = body.data?.id;",
+                  "if (id) pm.environment.set('establishmentId', id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/establishments",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "establishments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Boutique Birere\",\n  \"type\": \"SHOP\",\n  \"city\": \"Goma\",\n  \"address\": \"\",\n  \"phone\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs `establishments.manage`. Limited by the plan's `establishments` limit. Saves `establishmentId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Establishments – Get",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/establishments/{{establishmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "establishments",
+                "{{establishmentId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Establishments – Update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/establishments/{{establishmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "establishments",
+                "{{establishmentId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Boutique Birere\",\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs `establishments.manage`. Any of `name`, `type`, `city`, `address`, `phone`, `isActive`; `\"\"` clears the optional ones."
+          },
+          "response": []
+        },
+        {
+          "name": "My Membership – Get",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}", "me"]
+            },
+            "description": "Your role, permissions, locations and whether you have a PIN in this company."
+          },
+          "response": []
+        },
+        {
+          "name": "My Membership – Update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}", "me"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Your phone number for this company (E.164, e.g. `+243970000000`); `\"\"` removes it."
+          },
+          "response": []
+        },
+        {
+          "name": "My Membership – Set PIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/me/pin",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}", "me", "pin"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pin\": \"{{memberPin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs recent auth. 4 to 6 digits, used only for quick sign-in on a shared POS machine."
+          },
+          "response": []
+        },
+        {
+          "name": "My Membership – Activity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/me/activity?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "me",
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Your own actions in this company's audit log."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Team & Invitations",
+      "description": "Members and invitations need `members.manage`; changes also need recent auth. Members are limited by the plan's `members` limit (pending invitations count).\n\nThe invitation email links to the website with the token in the fragment (`…#token=…`). Copy that token into `invitationToken` to try Lookup, Accept, Join and Decline. **Accept** creates a new account (Turnstile, like Register); **Join** is for someone already signed in.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Members – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "if (Array.isArray(data)) console.table(data);",
+                  "else console.log(data ?? pm.response.json().error);",
+                  "const item = Array.isArray(data) ? data.find((m) => m.role !== 'OWNER') : null;",
+                  "if (item?.id) pm.environment.set('memberId', item.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/members",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}", "members"]
+            },
+            "description": "Members with their role and locations. Saves the first non-owner as `memberId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Members – Update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/members/{{memberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "members",
+                "{{memberId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"CASHIER\",\n  \"allEstablishments\": false,\n  \"establishmentIds\": [\n    \"{{establishmentId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs recent auth. Any of `role`, `allEstablishments`, `establishmentIds`. You can only manage roles below your own. Leave `establishmentIds` empty when `allEstablishments` is true."
+          },
+          "response": []
+        },
+        {
+          "name": "Members – Remove",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/members/{{memberId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "members",
+                "{{memberId}}"
+              ]
+            },
+            "description": "Needs recent auth. Removes the member from the company (their Moyo account stays)."
+          },
+          "response": []
+        },
+        {
+          "name": "Invitations – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "if (Array.isArray(data)) console.table(data);",
+                  "else console.log(data ?? pm.response.json().error);",
+                  "const item = Array.isArray(data) ? data[0] : null;",
+                  "if (item?.id) pm.environment.set('invitationId', item.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/invitations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}", "invitations"]
+            },
+            "description": "Pending invitations. Saves the first one as `invitationId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Invitations – Create",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "const id = body.data?.id ?? body.data?.invitation?.id;",
+                  "if (id) pm.environment.set('invitationId', id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/invitations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}", "invitations"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{inviteEmail}}\",\n  \"role\": \"{{inviteRole}}\",\n  \"allEstablishments\": false,\n  \"establishmentIds\": [\n    \"{{establishmentId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs recent auth. Emails an invitation (the worker must run). `role`: MANAGER, SUPERVISOR, CASHIER, ATTENDANT, STOCKIST, ACCOUNTANT, RECEPTIONIST, KITCHEN_STAFF, AUDITOR. Choose locations or `allEstablishments: true`. Saves `invitationId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Invitations – Resend",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/invitations/{{invitationId}}/resend",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "invitations",
+                "{{invitationId}}",
+                "resend"
+              ]
+            },
+            "description": "Needs recent auth. Sends a new link; the old one stops working."
+          },
+          "response": []
+        },
+        {
+          "name": "Invitations – Cancel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/invitations/{{invitationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "invitations",
+                "{{invitationId}}"
+              ]
+            },
+            "description": "Needs recent auth."
+          },
+          "response": []
+        },
+        {
+          "name": "Invitation – Lookup (public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitations/lookup",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invitations", "lookup"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invitationToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in. What the website shows before accepting: company, role, invited email, and whether that email already has an account."
+          },
+          "response": []
+        },
+        {
+          "name": "Invitation – Accept with a new account (public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Turnstile-Token",
+                "value": "{{turnstileToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitations/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invitations", "accept"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invitationToken}}\",\n  \"name\": \"Amani Staff\",\n  \"phone\": \"\",\n  \"password\": \"{{registerPassword}}\",\n  \"pin\": \"{{memberPin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in. Creates the account for the invited email and joins the company. `pin` is optional."
+          },
+          "response": []
+        },
+        {
+          "name": "Invitation – Join (signed in)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitations/join",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invitations", "join"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invitationToken}}\",\n  \"phone\": \"\",\n  \"pin\": \"{{memberPin}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Signed in as the invited email. Joins the company with an existing account."
+          },
+          "response": []
+        },
+        {
+          "name": "Invitation – Decline (public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitations/decline",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "invitations", "decline"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{invitationToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in. Declines the invitation; the inviter is told."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "description": "Mobile money through the business's own pawaPay account. Set `companyId` first.\n\n1. **Account – Connect** with `pawapayApiToken` (from the business's pawaPay Dashboard). The response has `signing.keyId`, `signing.publicKey` and `callbackUrls` (printed in the console).\n2. In that pawaPay Dashboard: add the public key under that key ID, paste the four callback URLs, and turn on \"Sign all callbacks\". Then **Account – Turn On Request Signing**.\n3. **Deposit** asks the customer to pay. The status arrives by callback; **Check Status** asks pawaPay directly.\n\nCallbacks need `PUBLIC_API_URL` set to a URL pawaPay can reach (ngrok in development).",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Payments – Account – Get",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);",
+                  "if (pm.response.json().data?.id) pm.environment.set('pawapayAccountId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/account",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "account"
+              ]
+            },
+            "description": "Needs `company.settings`. `null` when no account is connected. Never returns the token."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Account – Connect",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "if (body.data) {",
+                  "  console.log('Key ID:', body.data.signing.keyId);",
+                  "  console.log(body.data.signing.publicKey);",
+                  "  console.table(body.data.callbackUrls);",
+                  "}",
+                  "if (pm.response.json().data?.id) pm.environment.set('pawapayAccountId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/account",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "account"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"environment\": \"{{pawapayEnvironment}}\",\n  \"apiToken\": \"{{pawapayApiToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs `company.settings` and recent auth. Tests the token with pawaPay (400 `PAWAPAY_TOKEN_INVALID`), stores it encrypted and, the first time, creates the request-signing key pair. Calling it again replaces the token. `environment`: SANDBOX or PRODUCTION (409 `PAYMENTS_PENDING` while payments are in progress)."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Account – Turn On Request Signing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/account",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "account"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"signRequests\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs recent auth. Turn on only after the public key is in the pawaPay Dashboard, or pawaPay refuses every request."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Account – Test",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/account/test",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "account",
+                "test"
+              ]
+            },
+            "description": "Checks the token again and refreshes the providers list. Sets `status` to FAILING when pawaPay refuses it."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Account – Disconnect",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/account",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "account"
+              ]
+            },
+            "description": "Needs recent auth. 409 `PAYMENTS_PENDING` while payments are in progress."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – List",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, meta } = pm.response.json();",
+                  "console.log(meta);",
+                  "console.table((data ?? []).map((p) => ({ id: p.id, kind: p.kind, status: p.status, amount: p.amount, currency: p.currency, provider: p.provider })));",
+                  "if (data?.[0] && !pm.environment.get('paymentId')) pm.environment.set('paymentId', data[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "companies", "{{companyId}}", "payments"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "COMPLETED",
+                  "disabled": true
+                },
+                {
+                  "key": "kind",
+                  "value": "DEPOSIT",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Needs `payments.view`. Newest first. `amount` is in minor units (cents)."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Deposit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A new key per send. To test a retry, set paymentIdempotencyKey yourself and disable this line.",
+                  "pm.environment.set('paymentIdempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "const id = body.data?.id;",
+                  "if (id) pm.environment.set('paymentId', id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{paymentIdempotencyKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/deposits",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "deposits"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1500,\n  \"currency\": \"USD\",\n  \"phoneNumber\": \"{{paymentPhone}}\",\n  \"customerMessage\": \"Moyo test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs `sales.create`. `amount` in minor units (1500 = 15.00 USD). The provider is predicted from the number unless you send `provider` (e.g. `VODACOM_MPESA_COD`). `customerMessage`: 4–22 letters, digits or spaces. Use a pawaPay sandbox test number in `paymentPhone`. The same `Idempotency-Key` returns the same payment. Saves `paymentId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Get",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/{{paymentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "{{paymentId}}"
+              ]
+            },
+            "description": "The payment with its status history (`events`) and refunds."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Check Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/{{paymentId}}/check",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "{{paymentId}}",
+                "check"
+              ]
+            },
+            "description": "Asks pawaPay for the current status now, instead of waiting for the callback or the reconcile job."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Refund",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/{{paymentId}}/refunds",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "{{paymentId}}",
+                "refunds"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 500,\n  \"reason\": \"Wrong item\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs `sales.refund` and recent auth. Only COMPLETED deposits. Leave out `amount` to refund what's left (409 `REFUND_EXCEEDS_PAYMENT` with `details.remaining`)."
+          },
+          "response": []
+        },
+        {
+          "name": "pawaPay – Simulate Deposit Callback",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/webhooks/pawapay/{{pawapayAccountId}}/deposits",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "pawapay",
+                "{{pawapayAccountId}}",
+                "deposits"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"depositId\": \"{{paymentId}}\",\n  \"status\": \"COMPLETED\",\n  \"amount\": \"15\",\n  \"currency\": \"USD\",\n  \"country\": \"COD\",\n  \"providerTransactionId\": \"POSTMAN-1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "What pawaPay sends. Unsigned, so it gets 403 unless the server runs with `PAWAPAY_REQUIRE_SIGNED_CALLBACKS=false` (development only). The path is `/webhooks/pawapay/<account id or platform>/<deposits|payouts|refunds|checkouts>`; **Account – Connect** shows the URLs. Unknown payments get 200 so pawaPay stops retrying."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Admin",
       "description": "System admin tools. Every route needs a `SYSTEM_ADMIN` user (create one with `npm run admin:create -- --email … --name …`) signed in with a passkey or 2FA, or stepped up with a passkey/authenticator re-auth: otherwise 403 `FORBIDDEN` (recorded as `authz_fail`) or 403 `STRONG_AUTH_REQUIRED`. Changes also need recent auth (403 `REAUTH_REQUIRED`). Admins can't act on their own account (400 `CANNOT_TARGET_SELF`), and the last active admin can't be removed (409 `LAST_ADMIN`).\n\nSet `adminTargetUserId` to the user to manage (**Admin – List Users** saves the first result that isn't you).",
       "auth": {
@@ -3735,6 +5621,613 @@
               "path": ["api", "v1", "admin", "announcements"]
             },
             "description": "Recent auth. Queues an in-app `SYSTEM` notification (`system.announcement`) for every active user (`ALL`) or only you (`SELF`, to try it). `link` must start with `/app/`. Needs Redis and the worker (`npm run worker`). Records `admin_announcement_sent`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – List Plans",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "if (Array.isArray(data)) console.table(data);",
+                  "else console.log(data ?? pm.response.json().error);",
+                  "const item = pm.environment.get('planId') ? null : data?.[0];",
+                  "if (item?.id) pm.environment.set('planId', item.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/plans",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "plans"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Every plan, archived ones included unless `status` is set."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Plan Limits Catalogue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/plans/limits",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "plans", "limits"]
+            },
+            "description": "Every limit key with its type (`count` or `feature`), description and default."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Create Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "const id = body.data?.id;",
+                  "if (id) pm.environment.set('planId', id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/plans",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "plans"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"postman-test\",\n  \"name\": \"Postman Test\",\n  \"description\": \"Plan created from Postman\",\n  \"monthlyPrice\": 9.99,\n  \"yearlyPrice\": 99,\n  \"trialDays\": 30,\n  \"limits\": {\n    \"establishments\": 1,\n    \"members\": 25,\n    \"posDevices\": 1,\n    \"products\": null,\n    \"customers\": null,\n    \"orders\": true\n  },\n  \"isPublic\": false,\n  \"highlighted\": false,\n  \"sortOrder\": 99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs recent auth. Prices in USD with at most 2 decimals. A `null` count limit means unlimited; missing limits use their defaults. `trialDays` 0–90. Saves `planId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Get Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/plans/{{planId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "plans", "{{planId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Update Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('200 or 202', () => pm.expect(pm.response.code).to.be.oneOf([200, 202]));",
+                  "const body = pm.response.json();",
+                  "console.log(body.data ?? body.error);",
+                  "if (body.data?.approval?.id) pm.environment.set('approvalId', body.data.approval.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/plans/{{planId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "plans", "{{planId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test\",\n  \"trialDays\": 14\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs recent auth. A price change returns 202 with an approval (saved in `approvalId`): approve it under Security – Approvals, then send again with `\"approvalId\": \"{{approvalId}}\"` in the body."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Archive Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/plans/{{planId}}/archive",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "plans", "{{planId}}", "archive"]
+            },
+            "description": "Needs recent auth. No longer offered to new companies."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Restore Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/plans/{{planId}}/restore",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "plans", "{{planId}}", "restore"]
+            },
+            "description": "Needs recent auth."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Delete Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/plans/{{planId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "plans", "{{planId}}"]
+            },
+            "description": "Needs recent auth. Refused for a plan that is in use; archive it instead."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – List Payments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, meta } = pm.response.json();",
+                  "console.log(meta);",
+                  "console.table((data ?? []).map((p) => ({ id: p.id, account: p.account, kind: p.kind, status: p.status, amount: p.amount, currency: p.currency })));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/payments?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "payments"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "account",
+                  "value": "PLATFORM",
+                  "disabled": true
+                },
+                {
+                  "key": "companyId",
+                  "value": "{{companyId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "COMPLETED",
+                  "disabled": true
+                },
+                {
+                  "key": "kind",
+                  "value": "DEPOSIT",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Every payment. `account`: PLATFORM (Moyo's own pawaPay account) or COMPANY."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Get Payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/payments/{{paymentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "payments", "{{paymentId}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Check Payment Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/payments/{{paymentId}}/check",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "payments",
+                "{{paymentId}}",
+                "check"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – pawaPay Callback URLs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.table(pm.response.json().data);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/payments/callback-urls",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "payments", "callback-urls"]
+            },
+            "description": "The URLs to paste in Moyo's own pawaPay Dashboard (built from `PUBLIC_API_URL`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – Platform Ledger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/payments/ledger",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "payments", "ledger"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Totals of Moyo's own completed payments by environment, currency and kind (refunds negative)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin – pawaPay Wallet Balances",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "console.log(pm.response.json().data ?? pm.response.json().error);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/payments/wallet-balances",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "payments", "wallet-balances"]
+            },
+            "description": "Balances of Moyo's own pawaPay wallets (uses the `PAWAPAY_*` settings)."
           },
           "response": []
         }
