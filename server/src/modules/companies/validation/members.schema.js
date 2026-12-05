@@ -101,8 +101,11 @@ exports.myActivity = z.object({
   query: z.object(pagination),
 });
 
-// Public invitation routes: the token travels in the body, never the URL.
 exports.lookupInvitation = z.object({
+  body: z.object({ token }).strict(),
+});
+
+exports.declineInvitation = z.object({
   body: z.object({ token }).strict(),
 });
 
@@ -113,11 +116,20 @@ exports.acceptInvitation = z.object({
       name: text(100),
       phone: emptyToUndefined(phone.optional()),
       password,
-      pin,
+      pin: pin.optional(),
     })
     .strict(),
 });
 
+exports.joinInvitation = z.object({
+  body: z
+    .object({
+      token,
+      phone: emptyToUndefined(phone.optional()),
+      pin: pin.optional(),
+    })
+    .strict(),
+});
 exports.joinInvitation = z.object({
   body: z
     .object({

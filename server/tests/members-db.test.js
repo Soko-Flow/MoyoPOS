@@ -355,10 +355,13 @@ describe(
 
       const join = await as("manager", "post", "/invitations/join").send({
         token,
-        pin: "123456",
       });
       assert.equal(join.status, 201, JSON.stringify(join.body));
       assert.equal(join.body.data.role, "MANAGER");
+
+      const mine = await as("manager", "get", team("/me"));
+      assert.equal(mine.body.data.hasPin, false);
+      assert.equal(mine.body.data.pinUpdatedAt, null);
     });
 
     it("lets managers manage only roles below their own", async () => {
@@ -418,6 +421,35 @@ describe(
         .post("/api/v1/invitations/lookup")
         .send({ token: inviteToken(emails.waiter) });
       assert.equal(lookup.status, 404);
+      const after = (await as("owner", "get", team("/invitations"))).body.data;
+      assert.ok(!after.some((i) => i.email === emails.waiter));
+    });
+
+    it("lets the invited person decline", async () => {
+      const invite = await as("owner", "post", team("/invitations")).send({
+        email: emails.waiter,
+        role: "WAITER",
+        allEstablishments: true,
+      });
+      assert.equal(invite.status, 201, JSON.stringify(invite.body));
+      const token = inviteToken(emails.waiter);
+
+      const res = await request(app)
+        .post("/api/v1/invitations/decline")
+        .send({ token });
+      assert.equal(res.status, 204);
+
+      const again = await request(app)
+        .post("/api/v1/invitations/decline")
+        .send({ token });
+      assert.equal(again.status, 404);
+      assert.equal(again.body.error.code, "INVITATION_INVALID");
+
+      const accept = await request(app)
+        .post("/api/v1/invitations/accept")
+        .send({ token, name: "Late", password: NEW_PASSWORD, pin: "1234" });
+      assert.equal(accept.status, 404);
+
       const after = (await as("owner", "get", team("/invitations"))).body.data;
       assert.ok(!after.some((i) => i.email === emails.waiter));
     });

@@ -380,6 +380,33 @@ async function lookupInvitation(token) {
   };
 }
 
+async function declineInvitation(token, context) {
+  await getPrisma().$transaction(async (tx) => {
+    const invitation = await findValid(tx, token);
+    const declined = await tx.companyInvitation.updateMany({
+      where: {
+        id: invitation.id,
+        status: "PENDING",
+        expiresAt: { gt: new Date() },
+      },
+      data: { status: "DECLINED" },
+    });
+    if (declined.count === 0) throw invalid();
+
+    await writeAudit(
+      tx,
+      {
+        companyId: invitation.companyId,
+        actorUserId: null,
+        action: "member.invitation_declined",
+        targetId: invitation.id,
+        changes: { email: { from: invitation.email, to: null } },
+      },
+      context,
+    );
+  });
+}
+
 async function joinIn(tx, invitation, userId, { pinHash, phone }, context) {
   const claimed = await tx.companyInvitation.updateMany({
     where: {
@@ -415,7 +442,7 @@ async function joinIn(tx, invitation, userId, { pinHash, phone }, context) {
       allEstablishments: invitation.allEstablishments,
       phone: phone ?? null,
       pinHash,
-      pinUpdatedAt: now,
+      pinUpdatedAt: pinHash ? now : null,
       joinedAt: now,
       establishments: {
         create: places.map((p) => ({ establishmentId: p.id })),
@@ -448,7 +475,7 @@ async function acceptWithNewAccount(token, input, context) {
   await findValid(prisma, token);
   const [passwordHash, pinHash] = await Promise.all([
     hashPassword(input.password),
-    hashPassword(input.pin),
+    input.pin ? hashPassword(input.pin) : null,
   ]);
 
   let result;
@@ -519,7 +546,7 @@ async function acceptWithNewAccount(token, input, context) {
 async function acceptWithAccount(token, userId, input, context) {
   const prisma = getPrisma();
   await findValid(prisma, token);
-  const pinHash = await hashPassword(input.pin);
+  const pinHash = input.pin ? await hashPassword(input.pin) : null;
 
   let invitation;
   try {
@@ -566,6 +593,7 @@ module.exports = {
   resendInvitation,
   cancelInvitation,
   lookupInvitation,
+  declineInvitation,
   acceptWithNewAccount,
   acceptWithAccount,
 };

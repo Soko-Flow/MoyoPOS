@@ -6,6 +6,7 @@ const ACTIONS = Object.freeze({
   "member.invited": "invitation",
   "member.invitation_resent": "invitation",
   "member.invitation_cancelled": "invitation",
+  "member.invitation_declined": "invitation",
   "member.joined": "member",
   "member.updated": "member",
   "member.removed": "member",

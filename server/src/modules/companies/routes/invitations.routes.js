@@ -32,4 +32,11 @@ router.post(
   controller.join,
 );
 
+router.post(
+  "/decline",
+  registerLimiter,
+  validate(schema.declineInvitation),
+  controller.decline,
+);
+
 module.exports = router;

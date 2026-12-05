@@ -1,4 +1,4 @@
-const { ok, created } = require("../../../utils/response");
+const { ok, created, noContent } = require("../../../utils/response");
 const clientContext = require("../../../utils/clientContext");
 const invitationsService = require("../services/invitations.service");
 
@@ -28,4 +28,12 @@ exports.join = async (req, res) => {
       clientContext(req),
     ),
   );
+};
+
+exports.decline = async (req, res) => {
+  await invitationsService.declineInvitation(
+    req.valid.body.token,
+    clientContext(req),
+  );
+  return noContent(res);
 };

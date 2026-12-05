@@ -95,6 +95,12 @@ function describe(item: AuditLogItem, locations: Map<string, string>): string {
         ? `Cancelled the invitation for ${email}`
         : "Cancelled an invitation";
     }
+    case "member.invitation_declined": {
+      const email = item.changes?.email?.from;
+      return typeof email === "string"
+        ? `${email} declined the invitation`
+        : "An invitation was declined";
+    }
     case "member.joined":
       return "Joined the team";
     case "member.updated":
@@ -159,7 +165,7 @@ function LogDialog({
                       <span className="text-muted-foreground">
                         {FIELD_LABELS[field] ?? field}
                       </span>
-                      <span className="break-words">
+                      <span className="wrap-break-word">
                         {created ? (
                           formatValue(field, change.to)
                         ) : (

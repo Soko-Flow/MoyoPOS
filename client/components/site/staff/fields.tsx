@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { Input } from "@/components/ui/input";
 
 export const PIN_PATTERN = /^\d{4,6}$/;
 
@@ -34,47 +34,6 @@ export function PasswordInput(
   );
 }
 
-/** 4 to 6 digits, hidden like a password. */
-export function PinInput(
-  props: Omit<ComponentProps<typeof Input>, "type" | "inputMode">,
-) {
-  return (
-    <Input
-      {...props}
-      type="password"
-      inputMode="numeric"
-      pattern="[0-9]*"
-      maxLength={6}
-      autoComplete="off"
-      className="max-w-40 tracking-[0.4em]"
-    />
-  );
-}
-
-/** The narrow column the staff pages use. */
-export function StaffShell({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-12">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description ? (
-          <div className="text-sm text-muted-foreground">{description}</div>
-        ) : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** Field errors for a new password and PIN, each typed twice. */
 export function checkPasswordAndPin(values: {
   password?: string;
   confirmPassword?: string;

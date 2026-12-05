@@ -199,6 +199,7 @@ enum CompanyInvitationStatus {
   PENDING
   ACCEPTED
   CANCELLED
+  DECLINED
 }
 
 enum OwnershipTransferStatus {

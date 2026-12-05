@@ -188,7 +188,7 @@ const schema = z.object({
     (v) => (v === "" ? undefined : v),
     z.string().email().optional(),
   ),
-  MARKETING_FROM_NAME: z.string().trim().min(1).default("Moyo"),
+  MARKETING_FROM_NAME: z.string().trim().min(1).default("MoyoPOS"),
   MARKETING_REPLY_TO: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.string().email().optional(),

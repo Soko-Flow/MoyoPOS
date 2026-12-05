@@ -364,7 +364,7 @@ export type InvitationAcceptInput = {
   name: string;
   phone?: string;
   password: string;
-  pin: string;
+  pin?: string;
 };
 
 export type AuditChange = { from: unknown; to: unknown };

@@ -92,9 +92,16 @@ export const webApi = {
       )
     ).data,
 
+  declineInvitation: async (token: string) => {
+    await call<void>(
+      { method: "post", url: "/invitations/decline", data: { token } },
+      { auth: false },
+    );
+  },
+
   joinInvitation: async (
     token: string,
-    input: { pin: string; phone?: string },
+    input: { pin?: string; phone?: string } = {},
   ) =>
     (
       await call<CompanySummary>({
