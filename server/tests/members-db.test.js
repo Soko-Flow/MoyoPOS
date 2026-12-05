@@ -428,7 +428,7 @@ describe(
     it("lets the invited person decline", async () => {
       const invite = await as("owner", "post", team("/invitations")).send({
         email: emails.waiter,
-        role: "WAITER",
+        role: "ATTENDANT",
         allEstablishments: true,
       });
       assert.equal(invite.status, 201, JSON.stringify(invite.body));

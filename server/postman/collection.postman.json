@@ -3808,7 +3808,9 @@
                 "exec": [
                   "pm.test('200 OK', () => pm.response.to.have.status(200));",
                   "console.log(pm.response.json().data ?? pm.response.json().error);",
-                  "if (pm.response.json().data?.id) pm.environment.set('pawapayAccountId', pm.response.json().data.id);"
+                  "if (pm.response.json().data?.id) pm.environment.set('pawapayAccountId', pm.response.json().data.id);",
+                  "const setup = pm.response.json().data?.setup;",
+                  "if (setup) { console.log('ready:', setup.ready); console.table(setup.steps.map(({ key, status, message }) => ({ key, status, message }))); }"
                 ]
               }
             }
@@ -3838,7 +3840,7 @@
                 "account"
               ]
             },
-            "description": "Needs `company.settings`. `null` when no account is connected. Never returns the token."
+            "description": "Needs `company.settings`. `null` when no account is connected. Never returns the token. `setup.steps` lists what's done and what's left in the pawaPay Dashboard (token, request signing, signed requests only, signed callbacks, and each callback URL); `setup.ready` is true when nothing is left."
           },
           "response": []
         },
@@ -3959,7 +3961,7 @@
                 }
               }
             },
-            "description": "Needs recent auth. Turn on only after the public key is in the pawaPay Dashboard, or pawaPay refuses every request."
+            "description": "Needs recent auth. Moyo first sends a signed request to pawaPay: if pawaPay refuses the signature (public key not added under the key ID), you get 400 `PAWAPAY_SIGNATURE_REJECTED` and nothing changes. Connecting again with a new token turns signing off until it's proved again."
           },
           "response": []
         },
@@ -4004,6 +4006,165 @@
               ]
             },
             "description": "Checks the token again and refreshes the providers list. Sets `status` to FAILING when pawaPay refuses it."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Account – Configuration",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, error } = pm.response.json();",
+                  "if (error) console.log(error);",
+                  "for (const country of data?.countries ?? [])",
+                  "  console.table(country.providers.flatMap((p) => p.currencies.flatMap((c) => Object.entries(c.operations).map(([op, o]) => ({ country: country.country, provider: p.provider, currency: c.currency, op, min: o.minAmount, max: o.maxAmount, decimals: o.decimalsInAmount, status: o.status })))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/account/configuration",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "account",
+                "configuration"
+              ]
+            },
+            "description": "Needs `sales.create` or `payments.view`. What the business's pawaPay account allows, from pawaPay's active configuration: countries, providers (name shown to the customer, logo), currencies, and per operation (DEPOSIT, PAYOUT, REFUND) the min and max amount, whether decimals are allowed, the status and the PIN prompt instructions. Refreshed by **Account – Test** and every night. Callback URLs aren't included (see `setup` on **Account – Get**)."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Account – Availability",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, error } = pm.response.json();",
+                  "if (error) console.log(error);",
+                  "console.log('fetchedAt', data?.fetchedAt);",
+                  "console.table((data?.countries ?? []).flatMap((c) => c.providers.map((p) => ({ country: c.country, provider: p.provider, ...p.operations }))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/account/availability?operationType=DEPOSIT",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "account",
+                "availability"
+              ],
+              "query": [
+                {
+                  "key": "operationType",
+                  "value": "DEPOSIT"
+                },
+                {
+                  "key": "country",
+                  "value": "COD",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Needs `sales.create` or `payments.view`. Live provider status from pawaPay for the account's own providers: OPERATIONAL, DELAYED (payouts are queued) or CLOSED (requests are refused). `country` is a 3-letter code (COD); `operationType`: DEPOSIT, PAYOUT, REFUND. Cached for a minute."
+          },
+          "response": []
+        },
+        {
+          "name": "Payments – Account – Wallet Balances",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const { data, error } = pm.response.json();",
+                  "if (error) console.log(error);",
+                  "console.log('fetchedAt', data?.fetchedAt);",
+                  "console.table(data?.balances ?? []);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/companies/{{companyId}}/payments/account/wallets",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{companyId}}",
+                "payments",
+                "account",
+                "wallets"
+              ],
+              "query": [
+                {
+                  "key": "country",
+                  "value": "COD",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Needs `company.settings`. The balance of each of the business's pawaPay wallets (one per country and currency, sometimes per provider), as decimal strings from pawaPay. `country` is a 3-letter code. Cached for a minute."
           },
           "response": []
         },

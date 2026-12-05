@@ -13,12 +13,8 @@ const accountUnavailable = () =>
     code: "PAYMENT_ACCOUNT_UNAVAILABLE",
   });
 
-function forAccount(account) {
-  const version = account.updatedAt.getTime();
-  const cached = cache.get(account.id);
-  if (cached?.version === version) return cached.client;
-
-  const client = pawapay.createClient({
+function build(account) {
+  return pawapay.createClient({
     environment: config.environmentName(account.environment),
     apiToken: open(account.apiTokenBox, aad(account.companyId, "token")),
     ...(account.signRequests && {
@@ -29,6 +25,14 @@ function forAccount(account) {
       ),
     }),
   });
+}
+
+function forAccount(account) {
+  const version = account.updatedAt.getTime();
+  const cached = cache.get(account.id);
+  if (cached?.version === version) return cached.client;
+
+  const client = build(account);
   cache.set(account.id, { version, client });
   return client;
 }
@@ -56,4 +60,11 @@ async function forPayment(db, payment) {
 
 const forget = (accountId) => cache.delete(accountId);
 
-module.exports = { aad, accountUnavailable, forAccount, forPayment, forget };
+module.exports = {
+  aad,
+  accountUnavailable,
+  build,
+  forAccount,
+  forPayment,
+  forget,
+};

@@ -49,4 +49,32 @@ describe("Prisma error mapping", () => {
     );
     assert.ok(!isUniqueViolation(prismaError("P2003"), "email"));
   });
+
+  it("finds the unique field from the adapter's index name", () => {
+    // What the pg adapter sends for @@unique([companyId, name]).
+    const err = prismaError("P2002", {
+      modelName: "Establishment",
+      driverAdapterError: {
+        cause: {
+          kind: "UniqueConstraintViolation",
+          constraint: { index: "establishments_companyId_name_key" },
+          table: "establishments",
+        },
+      },
+    });
+    assert.ok(isUniqueViolation(err, "name"));
+    assert.ok(isUniqueViolation(err, "companyId"));
+    assert.ok(!isUniqueViolation(err, "email"));
+    // Table names with underscores aren't mistaken for columns.
+    const session = prismaError("P2002", {
+      driverAdapterError: {
+        cause: {
+          constraint: { index: "auth_sessions_refreshHash_key" },
+          table: "auth_sessions",
+        },
+      },
+    });
+    assert.ok(isUniqueViolation(session, "refreshHash"));
+    assert.ok(!isUniqueViolation(session, "auth"));
+  });
 });

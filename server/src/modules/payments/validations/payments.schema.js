@@ -20,8 +20,27 @@ const provider = z
   .toUpperCase()
   .regex(/^[A-Z0-9_]{2,50}$/, "Invalid provider");
 
+const pawapayCountry = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, "Use a 3-letter country code, e.g. COD");
+
 module.exports = {
   account: z.object({ params: companyParams }),
+
+  wallets: z.object({
+    params: companyParams,
+    query: z.object({ country: pawapayCountry.optional() }),
+  }),
+
+  availability: z.object({
+    params: companyParams,
+    query: z.object({
+      country: pawapayCountry.optional(),
+      operationType: z.enum(["DEPOSIT", "PAYOUT", "REFUND"]).optional(),
+    }),
+  }),
 
   connectAccount: z.object({
     params: companyParams,

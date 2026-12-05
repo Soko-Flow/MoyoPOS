@@ -8,12 +8,26 @@ function isPrismaKnownError(err) {
   );
 }
 
+// Prisma's default unique index name: <table>_<column>_<column>_key.
+function indexColumns(index, table) {
+  let middle = index.replace(/_key$/, "");
+  if (table && middle.startsWith(`${table}_`))
+    middle = middle.slice(table.length + 1);
+  return middle.split("_");
+}
+
 function uniqueFields(err) {
   const target = err.meta?.target;
   if (Array.isArray(target)) return target;
   if (typeof target === "string") return [target];
-  const fields = err.meta?.driverAdapterError?.cause?.constraint?.fields;
-  return Array.isArray(fields) ? fields : [];
+  // With the pg adapter the constraint comes either as its fields or only as
+  // its index name.
+  const cause = err.meta?.driverAdapterError?.cause;
+  const fields = cause?.constraint?.fields;
+  if (Array.isArray(fields))
+    return fields.map((f) => String(f).replace(/"/g, ""));
+  const index = cause?.constraint?.index;
+  return typeof index === "string" ? indexColumns(index, cause?.table) : [];
 }
 
 function isUniqueViolation(err, field) {

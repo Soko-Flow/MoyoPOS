@@ -12,6 +12,7 @@ const { writeAudit } = require("../../audit/audit.service");
 const config = require("../config/payments.config");
 const clients = require("./clients.service");
 const states = require("../config/payments.status");
+const pawapayConf = require("../config/pawapay.configuration");
 
 const FIRST_CHECK_MS = 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -353,6 +354,29 @@ async function requestDeposit(input, context = {}) {
     };
   }
 
+  if (account) {
+    const conf = pawapayConf.normalizeConfiguration(account.configuration);
+    route.country ??= pawapayConf.providerCountry(conf, route.provider);
+    const decimals = CURRENCY_DECIMALS[currency];
+    const op = pawapayConf.findOperation(conf, {
+      provider: route.provider,
+      currency,
+      operation: "DEPOSIT",
+    });
+    const problem = pawapayConf.checkAmount(op, amount, decimals);
+    if (problem?.code === "PAYMENT_AMOUNT_DECIMALS")
+      throw new AppError(
+        "This provider only accepts whole amounts in this currency",
+        { statusCode: 400, code: problem.code },
+      );
+    if (problem)
+      throw new AppError("The amount is outside this provider's limits", {
+        statusCode: 400,
+        code: problem.code,
+        details: { min: problem.min, max: problem.max, currency },
+      });
+  }
+
   const id = randomUUID();
   let payment;
   try {
@@ -628,7 +652,7 @@ async function settle(paymentId) {
 }
 
 async function handleCallback({ scope, kind, body }, verify) {
-  if (!kind) return { outcome: "ignored" }; // checkouts: not used yet
+  if (!kind) return { outcome: "ignored" };
 
   const id = body?.[ID_FIELD[kind]];
   if (typeof id !== "string" || !UUID.test(id)) return { outcome: "unknown" };

@@ -14,6 +14,9 @@ router.use(authenticate, userLimiter);
 
 const settings = requireCompany({ permission: PERMISSIONS.COMPANY_SETTINGS });
 const view = requireCompany({ permission: PERMISSIONS.PAYMENTS_VIEW });
+const collect = requireCompany({
+  permission: [PERMISSIONS.SALES_CREATE, PERMISSIONS.PAYMENTS_VIEW],
+});
 
 router.get(
   "/account",
@@ -40,6 +43,24 @@ router.post(
   settings,
   validate(schema.account),
   controller.testAccount,
+);
+router.get(
+  "/account/configuration",
+  collect,
+  validate(schema.account),
+  controller.configuration,
+);
+router.get(
+  "/account/availability",
+  collect,
+  validate(schema.availability),
+  controller.availability,
+);
+router.get(
+  "/account/wallets",
+  settings,
+  validate(schema.wallets),
+  controller.wallets,
 );
 router.delete(
   "/account",

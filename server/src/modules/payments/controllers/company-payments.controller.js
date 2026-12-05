@@ -36,6 +36,15 @@ exports.updateAccount = async (req, res) =>
 exports.testAccount = async (req, res) =>
   ok(res, await accounts.testAccount(req.company.id));
 
+exports.configuration = async (req, res) =>
+  ok(res, await accounts.getConfiguration(req.company.id));
+
+exports.wallets = async (req, res) =>
+  ok(res, await accounts.getWallets(req.company.id, req.valid.query));
+
+exports.availability = async (req, res) =>
+  ok(res, await accounts.getAvailability(req.company.id, req.valid.query));
+
 exports.disconnectAccount = async (req, res) => {
   await accounts.disconnectAccount(
     req.company.id,

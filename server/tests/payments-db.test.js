@@ -28,12 +28,82 @@ const pawapay = require("../src/lib/pawapay");
 const lookups = new Map();
 const fake = {
   environment: "sandbox",
-  activeConfiguration: mock.fn(() =>
-    Promise.resolve({
+  // Shaped like GET /v2/active-conf. The callback URLs point at Moyo once the
+  // account id is known, like a business that followed the setup steps.
+  activeConfiguration: mock.fn(() => {
+    const url = (kind) =>
+      state.accountId
+        ? `https://api.test.moyopos.com/api/v1/webhooks/pawapay/${state.accountId}/${kind}`
+        : null;
+    return Promise.resolve({
+      companyName: "Boutique Goma",
+      signatureConfiguration: {
+        signedRequestsOnly: true,
+        signedCallbacks: true,
+      },
       countries: [
-        { country: "COD", providers: [{ provider: "VODACOM_MPESA_COD" }] },
+        {
+          country: "COD",
+          displayName: { en: "DR Congo" },
+          prefix: "243",
+          providers: [
+            {
+              provider: "VODACOM_MPESA_COD",
+              displayName: "Vodacom M-Pesa",
+              nameDisplayedToCustomer: "BOUTIQUE GOMA",
+              currencies: [
+                {
+                  currency: "USD",
+                  operationTypes: {
+                    DEPOSIT: {
+                      minTransactionLimit: "1",
+                      maxTransactionLimit: "1000",
+                      decimalsInAmount: "TWO_PLACES",
+                      status: "OPERATIONAL",
+                      pinPrompt: "AUTOMATIC",
+                      callbackUrl: url("deposits"),
+                    },
+                    REFUND: {
+                      minTransactionLimit: "1",
+                      maxTransactionLimit: "1000",
+                      decimalsInAmount: "TWO_PLACES",
+                      status: "OPERATIONAL",
+                      callbackUrl: url("refunds"),
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  }),
+  walletBalances: mock.fn(() =>
+    Promise.resolve({
+      balances: [
+        { country: "COD", currency: "USD", balance: "1250.5", provider: "" },
       ],
     }),
+  ),
+  availability: mock.fn(() =>
+    Promise.resolve([
+      {
+        country: "COD",
+        providers: [
+          {
+            provider: "VODACOM_MPESA_COD",
+            operationTypes: [
+              { operationType: "DEPOSIT", status: "OPERATIONAL" },
+            ],
+          },
+          {
+            provider: "AIRTEL_COD",
+            operationTypes: [{ operationType: "DEPOSIT", status: "CLOSED" }],
+          },
+        ],
+      },
+    ]),
   ),
   predictProvider: mock.fn((phoneNumber) =>
     Promise.resolve({
@@ -176,9 +246,28 @@ describe("payments against a real database", { skip: !hasDb }, () => {
       account.callbackUrls.deposits,
       `https://api.test.moyopos.com/api/v1/webhooks/pawapay/${account.id}/deposits`,
     );
+    assert.equal(account.pawapayCompanyName, "Boutique Goma");
     assert.deepEqual(account.countries, [
-      { country: "COD", providers: ["VODACOM_MPESA_COD"] },
+      {
+        country: "COD",
+        providers: [
+          {
+            provider: "VODACOM_MPESA_COD",
+            displayName: "Vodacom M-Pesa",
+            currencies: ["USD"],
+            operations: ["DEPOSIT", "REFUND"],
+          },
+        ],
+      },
     ]);
+    // pawaPay doesn't point at Moyo yet and signing isn't on.
+    const steps = Object.fromEntries(
+      account.setup.steps.map((s) => [s.key, s.status]),
+    );
+    assert.equal(account.setup.ready, false);
+    assert.equal(steps.requestSigning, "TODO");
+    assert.equal(steps.depositsCallback, "TODO");
+    assert.equal(steps.payoutsCallback, "NOT_USED");
     assert.ok(!JSON.stringify(res.body).includes(TOKEN));
 
     const prisma = getPrisma();
@@ -193,10 +282,102 @@ describe("payments against a real database", { skip: !hasDb }, () => {
     assert.ok(audit.some((a) => a.action === "payments.account_connected"));
   });
 
+  it("refuses to turn request signing on until pawaPay accepts the key", async () => {
+    fake.activeConfiguration.mock.mockImplementationOnce(() =>
+      Promise.reject(
+        new pawapay.PawapayError("Refused", {
+          code: "PAWAPAY_AUTH_FAILED",
+          httpStatus: 403,
+          failureCode: "HTTP_SIGNATURE_ERROR",
+        }),
+      ),
+    );
+    const res = await pay("patch", "/account").send({ signRequests: true });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, "PAWAPAY_SIGNATURE_REJECTED");
+    const account = await pay("get", "/account");
+    assert.equal(account.body.data.signing.signRequests, false);
+  });
+
   it("turns request signing on", async () => {
     const res = await pay("patch", "/account").send({ signRequests: true });
     assert.equal(res.status, 200);
     assert.equal(res.body.data.signing.signRequests, true);
+  });
+
+  it("shows the setup as done once pawaPay points at Moyo", async () => {
+    const res = await pay("post", "/account/test");
+    assert.equal(res.status, 200);
+    assert.equal(
+      res.body.data.setup.ready,
+      true,
+      JSON.stringify(res.body.data.setup),
+    );
+  });
+
+  it("shows providers and limits without the callback URLs", async () => {
+    const res = await pay("get", "/account/configuration");
+    assert.equal(res.status, 200);
+    assert.ok(!JSON.stringify(res.body).includes("callbackUrl"));
+    const [country] = res.body.data.countries;
+    const [provider] = country.providers;
+    assert.equal(provider.nameDisplayedToCustomer, "BOUTIQUE GOMA");
+    assert.deepEqual(provider.currencies[0].operations.DEPOSIT, {
+      status: "OPERATIONAL",
+      minAmount: "1",
+      maxAmount: "1000",
+      decimalsInAmount: "TWO_PLACES",
+      authType: null,
+      pinPrompt: "AUTOMATIC",
+      pinPromptInstructions: null,
+    });
+  });
+
+  it("shows the wallet balances, cached for a minute", async () => {
+    const calls = fake.walletBalances.mock.callCount();
+    const res = await pay("get", "/account/wallets");
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data.balances, [
+      { country: "COD", currency: "USD", balance: "1250.5", provider: null },
+    ]);
+    await pay("get", "/account/wallets");
+    assert.equal(fake.walletBalances.mock.callCount(), calls + 1);
+
+    const bad = await pay("get", "/account/wallets?country=CD");
+    assert.equal(bad.status, 422);
+  });
+
+  it("shows availability for the account's own providers", async () => {
+    const res = await pay("get", "/account/availability?operationType=DEPOSIT");
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data.countries, [
+      {
+        country: "COD",
+        providers: [
+          {
+            provider: "VODACOM_MPESA_COD",
+            operations: { DEPOSIT: "OPERATIONAL" },
+          },
+        ],
+      },
+    ]);
+    const args = fake.availability.mock.calls.at(-1).arguments[0];
+    assert.deepEqual(args, { country: undefined, operationType: "DEPOSIT" });
+  });
+
+  it("refuses a deposit below the provider's minimum", async () => {
+    const calls = fake.initiateDeposit.mock.callCount();
+    const res = await pay("post", "/deposits")
+      .set("Idempotency-Key", `dep-${run}-small`)
+      .send({ amount: 50, currency: "USD", phoneNumber: "+243970000000" });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, "PAYMENT_AMOUNT_OUT_OF_RANGE");
+    assert.deepEqual(res.body.error.details, {
+      min: 100,
+      max: 100000,
+      currency: "USD",
+    });
+    assert.equal(fake.initiateDeposit.mock.callCount(), calls);
   });
 
   it("needs an idempotency key for a deposit", async () => {
@@ -311,7 +492,6 @@ describe("payments against a real database", { skip: !hasDb }, () => {
     const detail = await pay("get", `/${id}`);
     assert.equal(detail.body.data.status, "ACCEPTED");
 
-    // Finish it so the account can be disconnected at the end.
     await callback({
       depositId: id,
       status: "FAILED",

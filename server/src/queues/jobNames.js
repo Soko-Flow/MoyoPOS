@@ -8,5 +8,9 @@ module.exports = {
     START_DUE: "start-due-campaigns",
   },
   NOTIFICATIONS: { ANNOUNCE: "send-announcement" },
-  PAYMENTS: { RECONCILE: "reconcile-payments", SETTLE: "settle-payment" },
+  PAYMENTS: {
+    RECONCILE: "reconcile-payments",
+    SETTLE: "settle-payment",
+    REFRESH_ACCOUNTS: "refresh-payment-accounts",
+  },
 };

@@ -48,8 +48,9 @@ function requireCompany({ permission } = {}) {
     }
 
     const permissions = permissionsFor(member.role.key);
-    if (permission && !permissions.includes(permission)) {
-      await denied(req, companyId, permission);
+    const required = [].concat(permission ?? []);
+    if (required.length && !required.some((p) => permissions.includes(p))) {
+      await denied(req, companyId, required.join("|"));
       throw new ForbiddenError();
     }
 
