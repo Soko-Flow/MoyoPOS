@@ -54,6 +54,11 @@ const EVENTS = Object.freeze({
   admin_campaign_unscheduled: event(INFO, OK),
   admin_campaign_cancelled: event(WARN, OK, ["skipped"]),
   admin_announcement_sent: event(INFO, OK, ["audience"]),
+  admin_plan_created: event(WARN, OK, ["key"]),
+  admin_plan_updated: event(WARN, OK, ["key", "priceChanged"]),
+  admin_plan_archived: event(WARN, OK, ["key"]),
+  admin_plan_restored: event(INFO, OK, ["key"]),
+  admin_plan_deleted: event(WARN, OK, ["key"]),
   excess_rate_limit_exceeded: event(WARN, FAIL, ["limiter", "path"]),
   turnstile_fail: event(WARN, FAIL, ["path"]),
 });

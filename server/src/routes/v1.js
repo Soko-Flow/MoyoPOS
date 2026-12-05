@@ -20,4 +20,6 @@ router.use(
   require("../modules/companies/routes/invitations.routes"),
 );
 
+router.use("/plans", require("../modules/plans/routes/plans.routes"));
+
 module.exports = router;

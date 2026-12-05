@@ -8,6 +8,8 @@ const schema = require("./admin.schema");
 const controller = require("./admin.controller");
 const messagingSchema = require("./messaging.schema");
 const messaging = require("./messaging.controller");
+const plansSchema = require("./plans.schema");
+const plans = require("./plans.controller");
 
 const router = Router();
 
@@ -133,6 +135,40 @@ router.post(
   requireRecentAuth(),
   validate(messagingSchema.createAnnouncement),
   messaging.createAnnouncement,
+);
+
+router.get("/plans", validate(plansSchema.listPlans), plans.listPlans);
+router.get("/plans/limits", plans.limitCatalogue);
+router.post(
+  "/plans",
+  requireRecentAuth(),
+  validate(plansSchema.createPlan),
+  plans.createPlan,
+);
+router.get("/plans/:id", validate(plansSchema.planParams), plans.getPlan);
+router.patch(
+  "/plans/:id",
+  requireRecentAuth(),
+  validate(plansSchema.updatePlan),
+  plans.updatePlan,
+);
+router.post(
+  "/plans/:id/archive",
+  requireRecentAuth(),
+  validate(plansSchema.planParams),
+  plans.archivePlan,
+);
+router.post(
+  "/plans/:id/restore",
+  requireRecentAuth(),
+  validate(plansSchema.planParams),
+  plans.restorePlan,
+);
+router.delete(
+  "/plans/:id",
+  requireRecentAuth(),
+  validate(plansSchema.planParams),
+  plans.deletePlan,
 );
 
 module.exports = router;

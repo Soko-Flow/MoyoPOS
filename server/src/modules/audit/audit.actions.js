@@ -11,6 +11,11 @@ const ACTIONS = Object.freeze({
   "member.updated": "member",
   "member.removed": "member",
   "member.pin_changed": "member",
+  "plan.created": "plan",
+  "plan.updated": "plan",
+  "plan.archived": "plan",
+  "plan.restored": "plan",
+  "plan.deleted": "plan",
 });
 
 module.exports = { ACTIONS };

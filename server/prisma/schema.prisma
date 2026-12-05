@@ -215,6 +215,11 @@ enum GeoPrecision {
   CITY
 }
 
+enum PlanStatus {
+  ACTIVE
+  ARCHIVED
+}
+
 // =============================== MODELS ========================
 
 model User {
@@ -249,6 +254,7 @@ model User {
   companyMemberships      CompanyMember[]
   companiesCreated        Company[]                @relation("CompanyCreatedBy")
   invitationsSent         CompanyInvitation[]      @relation("InvitationSentBy")
+  plansCreated            Plan[]                   @relation("PlanCreatedBy")
 
   @@index([status, updatedAt])
   @@index([roleId])
@@ -792,4 +798,28 @@ model OwnershipTransfer {
   @@index([toUserId])
   @@index([expiresAt])
   @@map("ownership_transfers")
+}
+
+model Plan {
+  id                String     @id @default(uuid())
+  key               String     @unique
+  name              String
+  description       String?
+  monthlyPriceCents Int
+  yearlyPriceCents  Int?
+  trialDays         Int        @default(0)
+  limits            Json       @default("{}")
+  status            PlanStatus @default(ACTIVE)
+  isPublic          Boolean    @default(true)
+  highlighted       Boolean    @default(false)
+  sortOrder         Int        @default(0)
+  createdById       String?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  createdBy User? @relation("PlanCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, isPublic, sortOrder])
+  @@index([createdById])
+  @@map("plans")
 }
