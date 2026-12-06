@@ -2,15 +2,18 @@ const { UnrecoverableError } = require("bullmq");
 const { z } = require("zod");
 const { escapeHtml, renderLayout, LINKS } = require("../layout");
 const { documentSchema } = require("../../documents/model");
-const { renderPdf } = require("../../documents/pdf");
+const { KEY, storedPdf } = require("../../documents/store");
 
 // Invoices and receipts: a summary of the last document in the email and
-// every document attached as a PDF.
+// every document attached as a PDF. `storageKeys[i]` is where documents[i] is
+// kept in R2 (see src/documents/store.js), so the attachment and later
+// downloads are the same file.
 const variablesSchema = z.object({
   name: z.string().trim().min(1).max(120),
   subject: z.string().trim().min(1).max(150),
   intro: z.array(z.string().max(400)).min(1).max(4),
   documents: z.array(documentSchema).min(1).max(3),
+  storageKeys: z.array(z.string().regex(KEY).nullable()).max(3).optional(),
 });
 
 const cell = "padding:8px 0;font-size:14px;";
@@ -77,9 +80,9 @@ async function renderBillingDocumentEmail(payload) {
   const files = v.documents.map((d) => d.filename);
 
   const attachments = await Promise.all(
-    v.documents.map(async (doc) => ({
+    v.documents.map(async (doc, i) => ({
       filename: doc.filename,
-      content: await renderPdf(doc),
+      content: await storedPdf(doc, v.storageKeys?.[i] ?? null),
       contentType: "application/pdf",
     })),
   );

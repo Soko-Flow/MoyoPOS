@@ -427,6 +427,7 @@ async function joinIn(tx, invitation, userId, { pinHash, phone }, context) {
     },
   });
   if (claimed.count === 0) throw invalid();
+  await limits.ensureCanJoinCompany(tx, userId);
 
   const places = invitation.allEstablishments
     ? []

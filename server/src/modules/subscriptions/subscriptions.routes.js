@@ -3,6 +3,7 @@ const validate = require("../../middleware/validate");
 const authenticate = require("../../middleware/authenticate");
 const requireCompany = require("../../middleware/requireCompany");
 const requireRecentAuth = require("../../middleware/requireRecentAuth");
+const requireTurnstile = require("../../middleware/turnstile");
 const { userLimiter } = require("../../middleware/security");
 const { PERMISSIONS } = require("../companies/validation/company.roles");
 const schema = require("./subscriptions.schema");
@@ -22,14 +23,37 @@ const billing = requireCompany({
 });
 
 router.get("/", view, validate(schema.params), controller.get);
+// Onboarding: pick the first plan of a business created without one.
+router.post("/", billing, validate(schema.start), controller.start);
 router.get("/quote", billing, validate(schema.quote), controller.quote);
+// Paying: the providers to choose from, the provider for a number, then the
+// payment itself behind Turnstile (action "payment").
+router.get(
+  "/payment-options",
+  billing,
+  validate(schema.params),
+  controller.paymentOptions,
+);
+router.post(
+  "/payment-options/predict",
+  billing,
+  validate(schema.predictProvider),
+  controller.predictProvider,
+);
 router.post(
   "/checkout",
   billing,
+  requireTurnstile,
   validate(schema.checkout),
   controller.checkout,
 );
-router.post("/upgrade", billing, validate(schema.upgrade), controller.upgrade);
+router.post(
+  "/upgrade",
+  billing,
+  requireTurnstile,
+  validate(schema.upgrade),
+  controller.upgrade,
+);
 router.put(
   "/plan",
   billing,

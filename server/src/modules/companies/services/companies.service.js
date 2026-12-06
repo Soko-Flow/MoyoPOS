@@ -46,6 +46,7 @@ async function createCompany(userId, input, context) {
   });
 
   const company = await getPrisma().$transaction(async (tx) => {
+    await limits.ensureCanJoinCompany(tx, userId);
     const owner = await tx.role.findUnique({
       where: { key: COMPANY_ROLES.OWNER },
       select: { id: true },
@@ -72,15 +73,19 @@ async function createCompany(userId, input, context) {
       select: companySelect,
     });
 
-    await subscriptions.startForNewCompany(
-      tx,
-      created.id,
-      planKey,
-      userId,
-      context,
-    );
-    if (fields.secondaryCurrencies?.length)
-      await limits.ensureFeature(tx, created.id, "secondaryCurrencies");
+    // Without a plan the owner picks one next (POST …/subscription), and the
+    // business stays closed to changes until then.
+    if (planKey) {
+      await subscriptions.startForNewCompany(
+        tx,
+        created.id,
+        planKey,
+        userId,
+        context,
+      );
+      if (fields.secondaryCurrencies?.length)
+        await limits.ensureFeature(tx, created.id, "secondaryCurrencies");
+    }
 
     await writeAudit(
       tx,
@@ -143,11 +148,28 @@ async function listCompanies(userId) {
     select: {
       role: { select: { key: true } },
       company: {
-        select: { id: true, name: true, businessType: true, status: true },
+        select: {
+          id: true,
+          name: true,
+          businessType: true,
+          status: true,
+          subscription: {
+            select: {
+              status: true,
+              currentPeriodEnd: true,
+              cancelAtPeriodEnd: true,
+            },
+          },
+        },
       },
     },
   });
-  return rows.map(({ company, role }) => ({ ...company, role: role.key }));
+  const now = new Date();
+  return rows.map(({ company: { subscription, ...company }, role }) => ({
+    ...company,
+    role: role.key,
+    billing: subscriptions.billingSummary(subscription, now),
+  }));
 }
 
 async function getCompany(company) {

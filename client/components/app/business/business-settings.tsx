@@ -6,6 +6,7 @@ import { CheckIcon } from "lucide-react";
 import { Row, Section } from "@/components/app/business/business-parts";
 import { CountryFlag } from "@/components/app/business/country-select";
 import { PhoneInput } from "@/components/app/business/phone-input";
+import { isPlanError, PlanNotice } from "@/components/app/business/plan-notice";
 import { useBusinesses } from "@/components/app/businesses";
 import { EMAIL, errorsFor } from "@/components/auth/shared";
 import { Button } from "@/components/ui/button";
@@ -144,6 +145,7 @@ function SettingsForm({
   const [initial] = useState(() => normalise(fromCompany(company)));
   const [values, setValues] = useState<Values>(() => fromCompany(company));
   const [errors, setErrors] = useState<Errors>({});
+  const [planError, setPlanError] = useState<unknown>(null);
   const [pending, setPending] = useState(false);
 
   const country = countryInfo(company.country);
@@ -172,7 +174,8 @@ function SettingsForm({
       await reload().catch(() => undefined);
       onSaved(next);
     } catch (err) {
-      setErrors(errorsFor(err, FIELDS));
+      setPlanError(isPlanError(err) ? err : null);
+      setErrors(isPlanError(err) ? {} : errorsFor(err, FIELDS));
       setPending(false);
     }
   }
@@ -309,6 +312,9 @@ function SettingsForm({
             ) : null}
 
             {errors.form ? <FieldError>{errors.form}</FieldError> : null}
+            {planError ? (
+              <PlanNotice company={company} error={planError} />
+            ) : null}
           </FieldGroup>
 
           <div className="mt-6 flex items-center justify-end gap-2 border-t pt-4">

@@ -26,8 +26,17 @@ const corsMiddleware = cors({
     "Idempotency-Key",
     "X-Turnstile-Token",
     "X-Company-Id",
+    // Sent by the apps when the API runs behind a free ngrok tunnel, which
+    // otherwise answers browsers with its warning page.
+    "ngrok-skip-browser-warning",
   ],
-  exposedHeaders: ["X-Request-Id", "RateLimit", "RateLimit-Policy"],
+  // Content-Disposition carries the PDF filename for invoice downloads.
+  exposedHeaders: [
+    "X-Request-Id",
+    "RateLimit",
+    "RateLimit-Policy",
+    "Content-Disposition",
+  ],
   maxAge: 600,
 });
 

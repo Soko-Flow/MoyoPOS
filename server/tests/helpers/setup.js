@@ -17,3 +17,6 @@ process.env.PAWAPAY_SIGNING_KEY_ID = "";
 process.env.PAWAPAY_SIGNING_PRIVATE_KEY = "";
 // Billing documents are off unless a test sets the seller.
 process.env.BILLING_SELLER_NAME = "";
+// Suites create several businesses per user; onboarding-db.test.js checks
+// the real limit of one.
+process.env.COMPANY_MAX_PER_USER = "100";

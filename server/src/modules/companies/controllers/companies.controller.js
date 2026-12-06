@@ -8,9 +8,12 @@ const {
 const { BUSINESS_TYPES } = require("../validation/companies.schema");
 const companiesService = require("../services/companies.service");
 const auditService = require("../../audit/audit.service");
+const subscriptions = require("../../subscriptions/services/subscriptions.service");
 
-exports.options = (req, res) =>
+exports.options = async (req, res) =>
   ok(res, {
+    // One free trial per owner: the create form says when it's been used.
+    trialAvailable: await subscriptions.trialAvailable(req.user.id),
     countries: Object.entries(COUNTRY_INFO).map(([code, { timezones }]) => ({
       code,
       currencies: currenciesFor(code),

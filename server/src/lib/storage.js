@@ -15,6 +15,16 @@ const URL_TTL_SECONDS = 5 * 60;
 
 let client = null;
 
+const isConfigured = () =>
+  Boolean(
+    env.R2_ACCOUNT_ID &&
+    env.R2_ACCESS_KEY_ID &&
+    env.R2_SECRET_ACCESS_KEY &&
+    env.R2_BUCKET,
+  );
+
+const statusOf = (err) => err?.$metadata?.httpStatusCode;
+
 function getClient() {
   const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET } =
     env;
@@ -135,16 +145,43 @@ async function createDownloadUrl({ companyId, key, filename }) {
   );
 }
 
-async function putObject({ key, body, contentType }) {
-  await getClient().send(
-    new PutObjectCommand({
-      Bucket: env.R2_BUCKET,
-      Key: key,
-      Body: body,
-      ContentType: contentType,
-    }),
-  );
-  return { key };
+/**
+ * Writes an object. With `ifAbsent`, an existing object is kept (conditional
+ * write, `If-None-Match: *`) and the result is `{ key, created: false }`.
+ */
+async function putObject({ key, body, contentType, ifAbsent = false }) {
+  try {
+    await getClient().send(
+      new PutObjectCommand({
+        Bucket: env.R2_BUCKET,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        ...(ifAbsent && { IfNoneMatch: "*" }),
+      }),
+    );
+  } catch (err) {
+    if (
+      ifAbsent &&
+      (statusOf(err) === 412 || err.name === "PreconditionFailed")
+    )
+      return { key, created: false };
+    throw err;
+  }
+  return { key, created: true };
+}
+
+/** An object's bytes, or null when there's none. */
+async function getObject(key) {
+  try {
+    const res = await getClient().send(
+      new GetObjectCommand({ Bucket: env.R2_BUCKET, Key: key }),
+    );
+    return Buffer.from(await res.Body.transformToByteArray());
+  } catch (err) {
+    if (err.name === "NoSuchKey" || statusOf(err) === 404) return null;
+    throw err;
+  }
 }
 
 async function deleteObject(key) {
@@ -154,9 +191,11 @@ async function deleteObject(key) {
 }
 
 module.exports = {
+  isConfigured,
   createUploadUrl,
   verifyUpload,
   createDownloadUrl,
   putObject,
+  getObject,
   deleteObject,
 };

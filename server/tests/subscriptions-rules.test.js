@@ -116,12 +116,18 @@ describe("subscription notices", () => {
   it("renders the billing notifications", () => {
     const due = TYPES["billing.renewal_due"].render({
       company: "Bar Kivu",
+      companyId: "c 1",
       planName: "Pro",
       daysLeft: 1,
       trial: true,
     });
     assert.equal(due.title, "Trial ends in 1 day");
-    assert.equal(due.link, "/app/settings/billing");
+    assert.equal(due.link, "/app/billing/?id=c%201");
+    // Without a company id the page opens on the user's first business.
+    assert.equal(
+      TYPES["billing.past_due"].render({ company: "Bar Kivu" }).link,
+      "/app/billing/",
+    );
     assert.equal(TYPES["billing.payment_failed"].category, "BUSINESS");
   });
 });

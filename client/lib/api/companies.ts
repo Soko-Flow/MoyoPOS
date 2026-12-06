@@ -20,6 +20,11 @@ import type { CreateBusinessValues } from "@/lib/business";
 const E = ENDPOINTS.companies;
 
 export const companiesApi = {
+  /** Only `trialAvailable` is read: the rest is built into lib/business. */
+  options: async (): Promise<{ trialAvailable: boolean }> =>
+    (await api.get<ApiEnvelope<{ trialAvailable: boolean }>>(E.options)).data
+      .data,
+
   list: async (): Promise<CompanySummary[]> =>
     (await api.get<ApiEnvelope<CompanySummary[]>>(E.list)).data.data,
 

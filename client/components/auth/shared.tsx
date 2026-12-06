@@ -36,7 +36,8 @@ const AUTH_ERRORS: Record<string, string> = {
   BROWSER_OPEN_FAILED: "Moyo couldn't open your browser.",
   TURNSTILE_REQUIRED: "We couldn't confirm you're human. Please try again.",
   TURNSTILE_FAILED: "We couldn't confirm you're human. Please try again.",
-  TURNSTILE_NOT_CONFIGURED: "Sign-up isn't available right now.",
+  TURNSTILE_NOT_CONFIGURED:
+    "The human check isn't available right now. Try again later.",
   INVALID_PASSWORD: "That password is incorrect.",
   PASSWORD_UNCHANGED: "Choose a password you haven't just used.",
   PASSKEY_VERIFICATION_FAILED: "That passkey didn't work. Try another way.",
@@ -52,8 +53,7 @@ const AUTH_ERRORS: Record<string, string> = {
   LAST_SIGN_IN_METHOD:
     "Add a password or passkey first, so you can still sign in.",
   NOT_FOUND: "That item no longer exists. Refresh and try again.",
-  LAST_ADMIN:
-    "You're the last system admin. Make someone else an admin first.",
+  LAST_ADMIN: "You're the last system admin. Make someone else an admin first.",
   FORBIDDEN: "You don't have permission to do that.",
   COMPANY_NOT_FOUND: "This business doesn't exist or you're not a member.",
   COMPANY_SUSPENDED: "This business is suspended. Contact support for help.",
@@ -85,11 +85,67 @@ const AUTH_ERRORS: Record<string, string> = {
   EXTERNAL_SERVICE_ERROR:
     "A service Moyo depends on isn't answering. Try again in a moment.",
   DESKTOP_ONLY: "Sign-in only works in the Moyo desktop app.",
+  SUBSCRIPTION_READ_ONLY:
+    "This business is read-only until its plan is paid. Go to Billing to pay.",
+  PLAN_FEATURE_UNAVAILABLE:
+    "Your plan doesn't include this. Upgrade to use it.",
+  PLAN_TOO_SMALL:
+    "Your business uses more than that plan allows. Remove some locations or team members first.",
+  EXCHANGE_RATE_MISSING:
+    "Paying in your currency isn't available yet. Contact support.",
+  SUBSCRIPTION_NOT_DUE: "You can renew in the last 30 days of your plan.",
+  SUBSCRIPTION_PAYMENT_PENDING: "A payment is already waiting for approval.",
+  IDEMPOTENCY_KEY_REUSED: "This payment was already sent. Refresh the page.",
+  UPGRADE_REQUIRES_PAYMENT: "Pay for your current plan before upgrading.",
+  UPGRADE_NOT_AVAILABLE:
+    "You can't upgrade right now. Pay for a period with the new plan instead.",
+  NOT_AN_UPGRADE:
+    "That plan isn't an upgrade. Switch to it at your next renewal instead.",
+  PLAN_IS_FREE: "This plan is free, so there's nothing to pay.",
+  PLAN_REQUIRED: "Choose a plan first.",
+  PLAN_NOT_FOUND: "This plan is no longer available.",
+  BILLING_CYCLE_UNAVAILABLE: "This plan can't be paid yearly.",
+  PLAN_CHANGE_SCHEDULED: "A plan change is already scheduled. Cancel it first.",
+  PLAN_UNCHANGED: "You're already on this plan.",
+  PLAN_CHANGE_PAID:
+    "The next plan is already paid for, so it can't be cancelled.",
+  NO_SCHEDULED_CHANGE: "There's no plan change to cancel.",
+  PAYMENT_REQUIRED: "Pay for a plan first.",
+  SUBSCRIPTION_NOT_RUNNING:
+    "This plan isn't running. Pay for a period to restart it.",
+  ALREADY_CANCELED: "Renewal is already off.",
+  NOT_CANCELED: "Renewal is already on.",
+  SUBSCRIPTION_NOT_FOUND: "This business has no plan yet.",
+  SUBSCRIPTION_REQUIRED: "Choose a plan for this business first.",
+  SUBSCRIPTION_EXISTS:
+    "This business already has a plan. Change it from Billing.",
+  COMPANY_LIMIT:
+    "Your account already has a business. One per account for now.",
+  INVOICE_NOT_FOUND: "That invoice no longer exists. Refresh the page.",
+  INVOICE_NOT_PAID: "This invoice hasn't been paid yet.",
+  BILLING_NOT_CONFIGURED: "Invoices can't be downloaded right now.",
+  DOWNLOAD_FAILED: "The download failed. Please try again.",
+  PAYMENTS_NOT_CONFIGURED: "Mobile money payments aren't available right now.",
+  PAWAPAY_UNAVAILABLE:
+    "The mobile money service isn't answering. Try again in a moment.",
+  PAWAPAY_REQUEST_REJECTED:
+    "The mobile money provider refused this payment. Check the number.",
+  PAYMENT_PROVIDER_UNKNOWN:
+    "We couldn't tell the mobile money provider from this number.",
+  PAYMENT_AMOUNT_OUT_OF_RANGE:
+    "This amount is outside what your mobile money provider allows.",
+  PAYMENT_AMOUNT_DECIMALS:
+    "This provider only takes whole amounts in your currency.",
+  PAYMENT_PROVIDER_UNAVAILABLE:
+    "This provider can't take this payment. Choose another one.",
+  PAYMENT_PROVIDER_CLOSED:
+    "This provider isn't taking payments right now. Choose another one or try again later.",
 };
 
 export function messageFor(error: unknown): string {
   const apiError = toApiError(error);
   if (AUTH_ERRORS[apiError.code]) return AUTH_ERRORS[apiError.code];
+  if (apiError.code === "PLAN_LIMIT_REACHED") return apiError.message;
   if (apiError.status >= 500)
     return "Moyo is having trouble right now. Try again in a moment.";
   return "Something went wrong. Please try again.";

@@ -7,6 +7,7 @@ export const TURNSTILE_ACTIONS = [
   "register",
   "resend-code",
   "forgot-password",
+  "payment",
 ] as const;
 export type TurnstileAction = (typeof TURNSTILE_ACTIONS)[number];
 

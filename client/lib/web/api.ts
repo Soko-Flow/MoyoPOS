@@ -2,7 +2,12 @@
 
 import axios from "axios";
 import type { AxiosRequestConfig } from "axios";
-import { API_BASE_URL, HEADERS, REQUEST_TIMEOUT_MS } from "@/lib/api/constants";
+import {
+  API_BASE_URL,
+  BASE_HEADERS,
+  HEADERS,
+  REQUEST_TIMEOUT_MS,
+} from "@/lib/api/constants";
 import { ApiError, toApiError } from "@/lib/api/errors";
 import type {
   ActivityItem,
@@ -21,7 +26,7 @@ import { getWebAccessToken } from "./session";
 const http = axios.create({
   baseURL: API_BASE_URL,
   timeout: REQUEST_TIMEOUT_MS,
-  headers: { Accept: "application/json" },
+  headers: BASE_HEADERS,
 });
 
 type Options = { auth?: boolean; turnstile?: string | null };

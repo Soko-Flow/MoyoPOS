@@ -64,6 +64,7 @@ export type CreateBusinessValues = {
   timezone: string;
   contactEmail?: string;
   contactPhone?: string;
+  planKey?: string;
   secondaryCurrencies?: CurrencyCode[];
 };
 

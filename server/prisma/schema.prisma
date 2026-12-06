@@ -293,6 +293,8 @@ model User {
   passwordHash    String?
   status          UserStatus @default(PENDING_EMAIL)
   emailVerifiedAt DateTime?
+  /// When this user started their one free trial (one per owner, any business).
+  trialUsedAt     DateTime?
   roleId          String?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt

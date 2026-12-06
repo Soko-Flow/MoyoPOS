@@ -8,6 +8,7 @@ const JOB_NAMES = require("../../../queues/jobNames");
 const { writeAudit } = require("../../audit/audit.service");
 const { notify } = require("../../notifications/notification.service");
 const payments = require("../../payments/services/payments.service");
+const platform = require("../../payments/services/platform.service");
 const billing = require("../../billing/services/billing.service");
 const billingConfig = require("../../billing/billing.config");
 const { toPublicPlan } = require("../../plans/services/plans.service");
@@ -78,13 +79,6 @@ async function findPlanByKey(db, key, sub) {
   return plan;
 }
 
-const defaultPlan = (db) =>
-  db.plan.findFirst({
-    where: { status: "ACTIVE", isPublic: true },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    select: planSelect,
-  });
-
 function initialTerms(plan, now, { allowTrial = true } = {}) {
   if (rules.isFree(plan))
     return {
@@ -137,6 +131,31 @@ async function createSubscription(
   return sub;
 }
 
+const offersTrial = (plan) => !rules.isFree(plan) && plan.trialDays > 0;
+
+/**
+ * One free trial per owner, across all their businesses. Marks the user's
+ * trial as used and returns true only the first time (atomic, so two
+ * businesses created at once can't both get one).
+ */
+async function claimTrial(tx, userId, now) {
+  if (!userId) return false;
+  const { count } = await tx.user.updateMany({
+    where: { id: userId, trialUsedAt: null },
+    data: { trialUsedAt: now },
+  });
+  return count === 1;
+}
+
+/** Whether this user can still start a free trial. */
+async function trialAvailable(userId) {
+  const user = await getPrisma().user.findUnique({
+    where: { id: userId },
+    select: { trialUsedAt: true },
+  });
+  return Boolean(user) && user.trialUsedAt === null;
+}
+
 async function startForNewCompany(
   tx,
   companyId,
@@ -145,18 +164,78 @@ async function startForNewCompany(
   context,
   now = new Date(),
 ) {
-  const plan = planKey
-    ? await findPlanByKey(tx, planKey)
-    : await defaultPlan(tx);
-  if (!plan) return null;
+  const plan = await findPlanByKey(tx, planKey);
+  return await startOnPlan(tx, companyId, plan, actorUserId, context, now);
+}
+
+async function startOnPlan(tx, companyId, plan, actorUserId, context, now) {
+  // A paid plan without a trial (or an owner whose trial is used) starts
+  // INCOMPLETE: 7 days of grace to pay, then read-only.
+  const allowTrial =
+    offersTrial(plan) && (await claimTrial(tx, actorUserId, now));
   return await createSubscription(
     tx,
     companyId,
     plan,
     actorUserId,
     context,
-    initialTerms(plan, now),
+    initialTerms(plan, now, { allowTrial }),
   );
+}
+
+/**
+ * Onboarding: the owner creates the business first, then picks its plan.
+ * Only for a business with no subscription yet (later changes go through
+ * checkout, upgrade or PUT /plan). Extra currencies the plan doesn't allow
+ * are removed rather than refused, since the owner chose them before seeing
+ * the plans.
+ */
+async function startFirstPlan(companyId, user, { planKey }, context) {
+  const now = new Date();
+  await getPrisma().$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(4201, hashtext(${companyId}))`;
+    const existing = await tx.subscription.findUnique({
+      where: { companyId },
+      select: { id: true },
+    });
+    if (existing)
+      throw fail(
+        409,
+        "SUBSCRIPTION_EXISTS",
+        "This business already has a plan. Change it from Billing.",
+      );
+
+    const plan = await findPlanByKey(tx, planKey);
+    const company = await tx.company.findUnique({
+      where: { id: companyId },
+      select: { secondaryCurrencies: true },
+    });
+    if (
+      company.secondaryCurrencies.length &&
+      !resolveLimits(plan.limits).secondaryCurrencies
+    ) {
+      await tx.company.update({
+        where: { id: companyId },
+        data: { secondaryCurrencies: [] },
+      });
+      await writeAudit(
+        tx,
+        {
+          companyId,
+          actorUserId: user.id,
+          action: "company.updated",
+          targetId: companyId,
+          changes: {
+            secondaryCurrencies: { from: company.secondaryCurrencies, to: [] },
+          },
+        },
+        context,
+      );
+    }
+
+    await startOnPlan(tx, companyId, plan, user.id, context, now);
+  });
+  return await getSubscription(companyId, now);
 }
 
 const isBlocking = (inv, now) =>
@@ -472,6 +551,18 @@ async function pay(kind, companyId, user, input, context) {
 
   let payment;
   try {
+    if (input.provider) {
+      const { country } = await prisma.company.findUniqueOrThrow({
+        where: { id: companyId },
+        select: { country: true },
+      });
+      await platform.checkDeposit({
+        country,
+        currency: invoice.currency,
+        provider: input.provider,
+        amountMinor: invoice.amountMinor,
+      });
+    }
     payment = await payments.requestDeposit(
       {
         companyId,
@@ -507,6 +598,26 @@ async function pay(kind, companyId, user, input, context) {
   });
   return { invoice: toInvoice({ ...invoice, paymentId: payment.id }), payment };
 }
+
+async function companyMarket(companyId) {
+  const company = await getPrisma().company.findUnique({
+    where: { id: companyId },
+    select: { country: true, currency: true },
+  });
+  if (!company)
+    throw fail(404, "COMPANY_NOT_FOUND", "This business doesn't exist");
+  return company;
+}
+
+// The mobile money providers this business can pay its subscription with.
+const paymentOptions = async (companyId) =>
+  await platform.depositOptions(await companyMarket(companyId));
+
+const predictProvider = async (companyId, { phoneNumber }) =>
+  await platform.predictProvider({
+    ...(await companyMarket(companyId)),
+    phoneNumber,
+  });
 
 const checkout = (companyId, user, input, context) =>
   pay("PERIOD", companyId, user, input, context);
@@ -599,7 +710,13 @@ async function changePlan(
     } else if (status === "TRIALING" || status === "INCOMPLETE") {
       data = {};
     } else if (status === "ACTIVE") {
-      data = initialTerms(plan, now, { allowTrial: !sub.trialEndsAt });
+      // Free plan → paid plan: a trial only if neither this business nor
+      // the owner making the change has had one.
+      const allowTrial =
+        !sub.trialEndsAt &&
+        offersTrial(plan) &&
+        (await claimTrial(tx, user.id, now));
+      data = initialTerms(plan, now, { allowTrial });
     } else {
       throw fail(
         409,
@@ -779,7 +896,7 @@ async function tellOwners(companyId, type, data, email) {
   for (const { user } of owners) {
     await notify(type, {
       userId: user.id,
-      data: { company: company.name, ...data },
+      data: { company: company.name, companyId, ...data },
     });
     if (email)
       await queueEmail(user, {
@@ -1069,11 +1186,27 @@ async function tick(now = new Date()) {
   return counts;
 }
 
+/**
+ * The short status the business list shows: `null` when the business has no
+ * subscription. `sub` needs `status`, `currentPeriodEnd` and
+ * `cancelAtPeriodEnd`.
+ */
+function billingSummary(sub, now = new Date()) {
+  if (!sub) return null;
+  const status = rules.effectiveStatus(sub, now);
+  return { status, access: rules.isReadOnly(status) ? "READ_ONLY" : "FULL" };
+}
+
 module.exports = {
   INVOICE_REF,
+  trialAvailable,
+  billingSummary,
   startForNewCompany,
+  startFirstPlan,
   getSubscription,
   quote,
+  paymentOptions,
+  predictProvider,
   checkout,
   upgrade,
   changePlan,

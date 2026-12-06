@@ -1,5 +1,5 @@
 import axios from "axios";
-import { API_BASE_URL, REQUEST_TIMEOUT_MS } from "./constants";
+import { API_BASE_URL, BASE_HEADERS, REQUEST_TIMEOUT_MS } from "./constants";
 import { installInterceptors } from "./interceptors";
 
 declare module "axios" {
@@ -15,7 +15,7 @@ declare module "axios" {
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: REQUEST_TIMEOUT_MS,
-  headers: { Accept: "application/json" },
+  headers: BASE_HEADERS,
 });
 
 installInterceptors(api);

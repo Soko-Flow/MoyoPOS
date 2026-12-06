@@ -34,7 +34,7 @@ async function unwrap<T>(
   return (await request).data?.data as T;
 }
 
-async function turnstileHeaders(action: TurnstileAction) {
+export async function turnstileHeaders(action: TurnstileAction) {
   const token = await viaBridge((b) => b.auth.getTurnstileToken({ action }));
   return token ? { [HEADERS.turnstile]: token } : undefined;
 }

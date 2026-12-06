@@ -3,7 +3,9 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 function secureApiUrl(raw: string): string {
   const url = new URL(raw);
   if (url.protocol !== "https:" && !LOOPBACK.has(url.hostname))
-    throw new Error("NEXT_PUBLIC_API_URL must use https:// unless it is localhost");
+    throw new Error(
+      "NEXT_PUBLIC_API_URL must use https:// unless it is localhost",
+    );
   return raw.replace(/\/+$/, "");
 }
 
@@ -11,6 +13,20 @@ export const API_URL = secureApiUrl(
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000",
 );
 export const API_BASE_URL = `${API_URL}/api/v1`;
+
+const NGROK_HOST = /\.ngrok(-free)?\.(app|dev|io)$/;
+
+/**
+ * Headers on every API request. Behind a free ngrok tunnel (development),
+ * ngrok answers browsers with a warning page (200, no CORS headers) unless
+ * this header is sent. The server allows it in CORS.
+ */
+export const BASE_HEADERS: Record<string, string> = {
+  Accept: "application/json",
+  ...(NGROK_HOST.test(new URL(API_URL).hostname) && {
+    "ngrok-skip-browser-warning": "true",
+  }),
+};
 
 export const REQUEST_TIMEOUT_MS = 15_000;
 export const ACCESS_TOKEN_MIN_TTL_MS = 30_000;
@@ -22,6 +38,9 @@ export const HEADERS = {
   requestId: "X-Request-Id",
   turnstile: "X-Turnstile-Token",
 } as const;
+
+const subscriptionPath = (id: string) =>
+  `/companies/${encodeURIComponent(id)}/subscription`;
 
 export const ENDPOINTS = {
   auth: {
@@ -51,6 +70,7 @@ export const ENDPOINTS = {
     reauth: "/auth/reauth",
     reauthEmail: "/auth/reauth/email",
   },
+
   notifications: {
     marketing: "/notifications/marketing",
     list: "/notifications",
@@ -62,6 +82,7 @@ export const ENDPOINTS = {
   },
   companies: {
     list: "/companies",
+    options: "/companies/options",
     item: (id: string) => `/companies/${encodeURIComponent(id)}`,
     establishments: (id: string) =>
       `/companies/${encodeURIComponent(id)}/establishments`,
@@ -76,5 +97,33 @@ export const ENDPOINTS = {
       `/companies/${encodeURIComponent(id)}/invitations`,
     invitation: (id: string, invitationId: string) =>
       `/companies/${encodeURIComponent(id)}/invitations/${encodeURIComponent(invitationId)}`,
+  },
+
+  plans: {
+    list: "/plans",
+  },
+  subscription: {
+    item: subscriptionPath,
+    quote: (id: string) => `${subscriptionPath(id)}/quote`,
+    paymentOptions: (id: string) => `${subscriptionPath(id)}/payment-options`,
+    predictProvider: (id: string) =>
+      `${subscriptionPath(id)}/payment-options/predict`,
+    checkout: (id: string) => `${subscriptionPath(id)}/checkout`,
+    upgrade: (id: string) => `${subscriptionPath(id)}/upgrade`,
+    plan: (id: string) => `${subscriptionPath(id)}/plan`,
+    scheduledChange: (id: string) => `${subscriptionPath(id)}/scheduled-change`,
+    cancel: (id: string) => `${subscriptionPath(id)}/cancel`,
+    resume: (id: string) => `${subscriptionPath(id)}/resume`,
+    invoices: (id: string) => `${subscriptionPath(id)}/invoices`,
+    invoice: (id: string, invoiceId: string) =>
+      `${subscriptionPath(id)}/invoices/${encodeURIComponent(invoiceId)}`,
+    invoiceCheck: (id: string, invoiceId: string) =>
+      `${subscriptionPath(id)}/invoices/${encodeURIComponent(invoiceId)}/check`,
+    invoiceDocument: (
+      id: string,
+      invoiceId: string,
+      which: "invoice" | "receipt",
+    ) =>
+      `${subscriptionPath(id)}/invoices/${encodeURIComponent(invoiceId)}/${which}.pdf`,
   },
 } as const;

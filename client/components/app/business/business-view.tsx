@@ -3,9 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeftIcon, StoreIcon } from "lucide-react";
+import { CreditCardIcon, StoreIcon } from "lucide-react";
 import { BusinessActivity } from "@/components/app/business/business-activity";
 import {
+  SubscriptionNotice,
+  useSubscription,
+} from "@/components/app/business/billing-section";
+import {
+  billingHref,
   businessHref,
   can,
   NotSet,
@@ -35,6 +40,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { companiesApi, toApiError } from "@/lib/api";
 import type { Company } from "@/lib/api";
 import { CURRENCY_NAMES, countryInfo, timezoneLabel } from "@/lib/business";
+import { needsPayment } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
 type Tab = "overview" | "locations" | "team" | "settings" | "activity";
@@ -70,8 +76,18 @@ export function BusinessView() {
     };
   }, [id]);
 
+  const billing = useSubscription(id);
+
   const company = state?.id === id ? state.company : undefined;
   const error = state?.id === id ? state.error : undefined;
+  // Owners of an unpaid business see only the way to pay. Staff keep
+  // read-only access; the server enforces it either way.
+  const isOwner = company?.role === "OWNER";
+  const gated =
+    isOwner &&
+    !billing.loading &&
+    !billing.error &&
+    needsPayment(billing.subscription);
 
   const tabs: { value: Tab; label: string; show: boolean }[] = company
     ? [
@@ -107,18 +123,6 @@ export function BusinessView() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-6 py-10">
-      <Link
-        href="/app/business/"
-        className={buttonVariants({
-          variant: "ghost",
-          size: "sm",
-          className: "self-start px-0",
-        })}
-      >
-        <ArrowLeftIcon />
-        Businesses
-      </Link>
-
       {!id || error ? (
         <Empty className="border border-dashed">
           <EmptyHeader>
@@ -137,14 +141,14 @@ export function BusinessView() {
           </EmptyHeader>
           <EmptyContent>
             <Link
-              href="/app/business/"
+              href="/app/"
               className={buttonVariants({ variant: "outline" })}
             >
-              Back to businesses
+              Back to home
             </Link>
           </EmptyContent>
         </Empty>
-      ) : !company ? (
+      ) : !company || (isOwner && billing.loading) ? (
         <div className="flex flex-col gap-6">
           <div className="flex items-center gap-4">
             <Skeleton className="size-12" />
@@ -155,9 +159,23 @@ export function BusinessView() {
           </div>
           <Skeleton className="h-64 w-full" />
         </div>
+      ) : gated ? (
+        <div className={cn("flex flex-col gap-8", ENTER)}>
+          <Header company={company} />
+          <PayToContinue
+            company={company}
+            hasPlan={Boolean(billing.subscription)}
+          />
+        </div>
       ) : (
         <div className={cn("flex flex-col gap-8", ENTER)}>
           <Header company={company} />
+
+          <SubscriptionNotice
+            company={company}
+            subscription={billing.subscription}
+            onOpenBilling={() => router.push(billingHref(company.id))}
+          />
 
           <Tabs value={tab} onValueChange={(value) => selectTab(value as Tab)}>
             <TabsList variant="line" className="w-full justify-start border-b">
@@ -178,11 +196,17 @@ export function BusinessView() {
               <Overview company={company} onOpenTab={selectTab} />
             </TabsContent>
             <TabsContent value="locations" className="pt-6">
-              <EstablishmentsSection company={company} />
+              <EstablishmentsSection
+                company={company}
+                subscription={billing.subscription}
+              />
             </TabsContent>
             {can(company, "members.manage") ? (
               <TabsContent value="team" className="pt-6">
-                <TeamSection company={company} />
+                <TeamSection
+                  company={company}
+                  subscription={billing.subscription}
+                />
               </TabsContent>
             ) : null}
             {can(company, "company.settings") ? (
@@ -202,6 +226,37 @@ export function BusinessView() {
         </div>
       )}
     </div>
+  );
+}
+
+function PayToContinue({
+  company,
+  hasPlan,
+}: {
+  company: Company;
+  hasPlan: boolean;
+}) {
+  return (
+    <Empty className="border border-dashed">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <CreditCardIcon />
+        </EmptyMedia>
+        <EmptyTitle>
+          {hasPlan ? "Pay to continue" : "Choose a plan to continue"}
+        </EmptyTitle>
+        <EmptyDescription>
+          {hasPlan
+            ? `The trial or grace period for ${company.name} has ended. Pay for your plan to open it again. Your data is kept, and your team can still view it.`
+            : `${company.name} has no plan yet. Choose one to start using it.`}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Link href={billingHref(company.id)} className={buttonVariants()}>
+          Go to billing
+        </Link>
+      </EmptyContent>
+    </Empty>
   );
 }
 

@@ -13,6 +13,7 @@ import {
   XIcon,
 } from "lucide-react";
 import {
+  can,
   canManageRole,
   roleLabel,
 } from "@/components/app/business/business-parts";
@@ -22,6 +23,13 @@ import {
   InviteForm,
 } from "@/components/app/business/member-forms";
 import { useMe } from "@/components/app/me";
+import {
+  isPlanError,
+  PlanNotice,
+  planUsage,
+  UpgradeButton,
+  UsageLine,
+} from "@/components/app/business/plan-notice";
 import { ReauthDialog } from "@/components/app/security/reauth-dialog";
 import {
   needsReauth,
@@ -60,6 +68,7 @@ import type {
   Member,
   MemberLocation,
   ReauthMethod,
+  Subscription,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -84,7 +93,13 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join("");
 
-export function TeamSection({ company }: { company: Company }) {
+export function TeamSection({
+  company,
+  subscription,
+}: {
+  company: Company;
+  subscription?: Subscription | null;
+}) {
   const me = useMe();
   const [nonce, setNonce] = useState(0);
   const [data, setData] = useState<Data | null>(null);
@@ -97,6 +112,7 @@ export function TeamSection({ company }: { company: Company }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [planError, setPlanError] = useState<unknown>(null);
 
   const key = `${company.id}:${nonce}`;
   const reload = () => setNonce((n) => n + 1);
@@ -130,12 +146,14 @@ export function TeamSection({ company }: { company: Company }) {
   async function run(id: string, task: () => Promise<string | null>) {
     setBusy(id);
     setActionError(null);
+    setPlanError(null);
     setNotice(null);
     try {
       setNotice(await task());
       reload();
     } catch (err) {
       if (needsReauth(err)) askReauth(err, () => void run(id, task));
+      else if (isPlanError(err)) setPlanError(err);
       else setActionError(messageFor(err));
     } finally {
       setBusy(null);
@@ -167,6 +185,13 @@ export function TeamSection({ company }: { company: Company }) {
 
   const members = data?.members ?? [];
   const invitations = data?.invitations ?? [];
+  // Pending invitations take a seat until they expire, like on the server.
+  const usage = planUsage(
+    subscription,
+    "members",
+    members.length + invitations.filter((i) => !i.expired).length,
+  );
+  const full = usage.full;
 
   return (
     <section className="flex flex-col gap-8">
@@ -189,7 +214,14 @@ export function TeamSection({ company }: { company: Company }) {
             >
               <RefreshCwIcon className={cn(loading && "animate-spin")} />
             </Button>
-            {canInvite ? (
+            {/* At the plan's limit, inviting would only fail: offer the
+                upgrade instead (owners), or nothing (the line below says
+                why). */}
+            {canInvite && data && full ? (
+              can(company, "billing.manage") ? (
+                <UpgradeButton company={company} />
+              ) : null
+            ) : canInvite ? (
               <Button
                 size="sm"
                 disabled={!data}
@@ -202,12 +234,21 @@ export function TeamSection({ company }: { company: Company }) {
           </div>
         </div>
 
+        {data ? (
+          <UsageLine
+            company={company}
+            usage={usage}
+            noun={{ one: "team member", many: "team members" }}
+          />
+        ) : null}
+
         {notice ? (
           <p className="border bg-muted/40 px-3 py-2 text-xs">{notice}</p>
         ) : null}
         {actionError ? (
           <p className="text-xs text-destructive">{actionError}</p>
         ) : null}
+        {planError ? <PlanNotice company={company} error={planError} /> : null}
 
         {loading && !data ? (
           <div className="flex flex-col gap-3 border bg-card px-4 py-3.5">
@@ -316,7 +357,7 @@ export function TeamSection({ company }: { company: Company }) {
                   Invite your cashiers, waiters and managers by email.
                 </EmptyDescription>
               </EmptyHeader>
-              {canInvite ? (
+              {canInvite && !full ? (
                 <EmptyContent>
                   <Button onClick={() => setEditing({ kind: "invite" })}>
                     <UserPlusIcon />

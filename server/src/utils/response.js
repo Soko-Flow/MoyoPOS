@@ -36,7 +36,7 @@ function paginated(res, items, { page, limit, total }) {
 function file(res, { filename, contentType, content }) {
   res.set({
     "Content-Type": contentType,
-    "Content-Disposition": `attachment; filename="${filename.replace(/[^w.-]/g, "_")}"`,
+    "Content-Disposition": `attachment; filename="${filename.replace(/[^\w.-]/g, "_")}"`,
     "Cache-Control": "private, no-store",
   });
   return res.status(200).send(content);

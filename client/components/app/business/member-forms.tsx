@@ -8,6 +8,7 @@ import {
   ROLE_ORDER,
   roleLabel,
 } from "@/components/app/business/business-parts";
+import { isPlanError, PlanNotice } from "@/components/app/business/plan-notice";
 import { needsReauth } from "@/components/app/security/reauth-form";
 import { errorsFor } from "@/components/auth/shared";
 import { Button } from "@/components/ui/button";
@@ -197,6 +198,7 @@ export function InviteForm({
     ids: [],
   });
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [planError, setPlanError] = useState<unknown>(null);
   const [pending, setPending] = useState(false);
 
   async function send() {
@@ -210,7 +212,9 @@ export function InviteForm({
       });
       onInvited(invitation.emailQueued);
     } catch (err) {
+      setPlanError(isPlanError(err) ? err : null);
       if (needsReauth(err)) onReauth(err, () => void send());
+      else if (isPlanError(err)) setErrors({});
       else
         setErrors(
           errorsFor(err, ["email", "role", "establishmentIds"] as const),
@@ -271,6 +275,9 @@ export function InviteForm({
             error={errors.establishmentIds}
           />
           {errors.form ? <FieldError>{errors.form}</FieldError> : null}
+          {planError ? (
+            <PlanNotice company={company} error={planError} />
+          ) : null}
         </FieldGroup>
       </DialogBody>
       <DialogFooter>

@@ -29,6 +29,7 @@
     "dev:worker": "nodemon worker.js",
     "demo:jobs": "node scripts/enqueue-demo.js",
     "admin:create": "node scripts/create-admin.js",
+    "rates:seed": "node scripts/seed-exchange-rates.js",
     "prisma:generate": "prisma generate --config prisma7.config.cjs",
     "prisma:migrate": "prisma migrate dev --config prisma7.config.cjs",
     "prisma:deploy": "prisma migrate deploy --config prisma7.config.cjs",

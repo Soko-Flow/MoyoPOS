@@ -98,13 +98,7 @@ const EMPTY: FormState = {
 };
 
 type StepId =
-  | "name"
-  | "type"
-  | "country"
-  | "location"
-  | "contact"
-  | "currency"
-  | "review";
+  "name" | "type" | "country" | "location" | "contact" | "currency" | "review";
 
 const STEPS: readonly {
   id: StepId;
@@ -647,7 +641,7 @@ export function CreateBusinessForm({
                     <FieldDescription>
                       Customers can also pay in these. Prices and reports stay
                       in {values.currency}; you&apos;ll set the exchange rate
-                      later.
+                      later. Some plans sell in one currency only.
                     </FieldDescription>
                     <FieldError>{errors.secondaryCurrencies}</FieldError>
                   </Field>
@@ -698,7 +692,7 @@ export function CreateBusinessForm({
   );
 }
 
-function ChoiceCard({
+export function ChoiceCard({
   selected,
   invalid,
   disabled,

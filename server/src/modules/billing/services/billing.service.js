@@ -4,7 +4,7 @@ const { AppError } = require("../../../errors");
 const { isUniqueViolation } = require("../../../lib/prismaErrors");
 const { enqueue } = require("../../../queues");
 const JOB_NAMES = require("../../../queues/jobNames");
-const { renderPdf } = require("../../../documents/pdf");
+const { keys, storedPdf } = require("../../../documents/store");
 const payments = require("../../payments/services/payments.service");
 const { COMPANY_ROLES } = require("../../companies/validation/company.roles");
 const config = require("../billing.config");
@@ -175,9 +175,13 @@ async function sendSubscriptionDocuments(invoiceId) {
           subject: `Your Moyo receipt [#${invoice.payment.receiptNumber}]`,
           intro: [
             `Thank you for paying for the ${invoice.plan.name} plan for ${invoice.company.name}.`,
-            "Your invoice and receipt are attached.",
+            "Your invoice and receipt are attached. You can also download them from Billing in Moyo.",
           ],
           documents: docs,
+          storageKeys: [
+            keys.subscription(invoice.companyId, invoice.id, "invoice"),
+            keys.subscription(invoice.companyId, invoice.id, "receipt"),
+          ],
         },
         `billing-${invoice.id}-${i}`,
       );
@@ -221,6 +225,7 @@ async function onSaleSettled(payment) {
           documents: [
             documents.saleReceipt({ company: row.company, payment: row }),
           ],
+          storageKeys: [keys.receipt(row.companyId, row.id)],
         },
         `receipt-${row.id}`,
       );
@@ -242,6 +247,7 @@ async function onSaleSettled(payment) {
             deposit,
           }),
         ],
+        storageKeys: [keys.receipt(row.companyId, row.id)],
       },
       `receipt-${row.id}`,
     );
@@ -256,10 +262,10 @@ payments.onSettled("SALE", onSaleSettled);
 // Downloads
 // ---------------------------------------------------------------------------
 
-const pdfFile = async (doc) => ({
+const pdfFile = async (doc, key) => ({
   filename: doc.filename,
   contentType: "application/pdf",
-  content: await renderPdf(doc),
+  content: await storedPdf(doc, key),
 });
 
 /** `which`: "invoice" or "receipt" of a paid subscription invoice. */
@@ -285,7 +291,10 @@ async function subscriptionDocument(companyId, invoiceId, which) {
     invoice,
     payment: invoice.payment,
   });
-  return await pdfFile(which === "receipt" ? receiptDoc : invoiceDoc);
+  return await pdfFile(
+    which === "receipt" ? receiptDoc : invoiceDoc,
+    keys.subscription(companyId, found.id, which),
+  );
 }
 
 /** The receipt of a completed sale payment, or of a completed refund. */
@@ -308,6 +317,7 @@ async function paymentReceipt(companyId, paymentId) {
           deposit: row.refundOf,
         })
       : documents.saleReceipt({ company: row.company, payment: row }),
+    keys.receipt(companyId, row.id),
   );
 }
 

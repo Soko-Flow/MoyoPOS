@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  CreditCardIcon,
   LockKeyholeIcon,
   PlusIcon,
   SearchIcon,
@@ -11,7 +12,10 @@ import {
   StoreIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { businessHref } from "@/components/app/business/business-parts";
+import {
+  billingHref,
+  businessHref,
+} from "@/components/app/business/business-parts";
 import { useBusinesses } from "@/components/app/businesses";
 import { useMe } from "@/components/app/me";
 import { useQuickSearch } from "@/components/app/quick-search";
@@ -22,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clearSignInNotice, getSignInNotice } from "@/lib/auth-flow";
+import { needsPayment } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 
@@ -34,9 +39,32 @@ export default function DesktopHome() {
 
   const router = useRouter();
   const { businesses } = useBusinesses();
+  const unpaid = (businesses ?? []).filter(
+    (b) => b.role === "OWNER" && needsPayment(b.billing),
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-8 px-6 py-12 lg:py-16">
+      {unpaid.length > 0 ? (
+        <Alert variant="destructive" className="max-w-3xl">
+          <CreditCardIcon />
+          <AlertTitle>{unpaid[0].name} needs payment</AlertTitle>
+          <AlertDescription>
+            Its trial or grace period is over, so it&apos;s closed until you
+            pay. Your data is kept.
+            <Link
+              href={billingHref(unpaid[0].id)}
+              className={buttonVariants({
+                variant: "link",
+                size: "sm",
+                className: "px-0",
+              })}
+            >
+              Go to billing
+            </Link>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {left !== undefined ? (
         <Alert className="max-w-3xl">
           <TriangleAlertIcon />
@@ -68,7 +96,7 @@ export default function DesktopHome() {
       >
         <span className="inline-flex items-center gap-2 border bg-background px-3 py-1 text-xs">
           <SparklesIcon className="size-3.5" />
-          {firstName ? `Welcome, ${firstName}` : "Welcome to Moyo"}
+          {firstName ? `Welcome, ${firstName}` : "Welcome to MoyoPOS"}
         </span>
         <h1 className="text-3xl font-semibold tracking-tight">
           Ready to sell today?
@@ -84,7 +112,7 @@ export default function DesktopHome() {
         )}
       >
         <SearchIcon className="size-4" />
-        <span className="flex-1 text-left">Search Moyo</span>
+        <span className="flex-1 text-left">Search MoyoPOS</span>
         <KbdGroup>
           <Kbd>Ctrl</Kbd>
           <Kbd>K</Kbd>
@@ -95,30 +123,15 @@ export default function DesktopHome() {
         {businesses && businesses.length > 0 ? (
           <HomeCard
             art={<StoreArt />}
-            title={
-              businesses.length === 1
-                ? businesses[0].name
-                : `${businesses.length} businesses`
-            }
-            description={
-              businesses.length === 1
-                ? "Your business is set up. Open it to manage its details and locations."
-                : `You have access to ${businesses
-                    .slice(0, 3)
-                    .map((b) => b.name)
-                    .join(", ")}${businesses.length > 3 ? " and more" : ""}.`
-            }
+            title={businesses[0].name}
+            description="Your business is set up. Open it to manage its details and locations."
             action={
               <Link
-                href={
-                  businesses.length === 1
-                    ? businessHref(businesses[0].id)
-                    : "/app/business/"
-                }
+                href={businessHref(businesses[0].id)}
                 className={buttonVariants({ variant: "outline" })}
               >
                 <Store />
-                {businesses.length === 1 ? "Open business" : "View businesses"}
+                Open business
               </Link>
             }
           />
@@ -131,7 +144,7 @@ export default function DesktopHome() {
               businesses ? (
                 <Button
                   variant="outline"
-                  onClick={() => router.push("/app/business/new/")}
+                  onClick={() => router.push("/app/welcome/business/")}
                 >
                   <Store /> Create business
                 </Button>

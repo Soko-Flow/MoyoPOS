@@ -8,6 +8,8 @@ process.env.AUTH_RATE_LIMIT_MAX = "1000";
 process.env.GEOIP_DB_PATH = "";
 process.env.BILLING_SELLER_NAME = "Moyo Test Ltd";
 process.env.BILLING_SELLER_ADDRESS = "KG 7 Ave | Kigali | Rwanda";
+// Paying is behind Turnstile: "ok" passes (see the mock below).
+process.env.TURNSTILE_SECRET_KEY = "test-turnstile-secret";
 
 const { randomUUID } = require("node:crypto");
 const { describe, it, before, after, mock } = require("node:test");
@@ -21,6 +23,35 @@ mock.method(globalThis, "fetch", () =>
 );
 const geocoder = require("../src/lib/geocoder");
 mock.method(geocoder, "geocode", () => Promise.resolve(null));
+const turnstile = require("../src/lib/turnstile");
+mock.method(turnstile, "verifyTurnstile", (token) =>
+  Promise.resolve(token === "ok"),
+);
+
+// Moyo's pawaPay providers (platform.service is covered by
+// payment-options.test.js).
+const platform = require("../src/modules/payments/services/platform.service");
+const { AppError } = require("../src/errors");
+const CLOSED = new AppError("Airtel Money isn't taking payments", {
+  statusCode: 409,
+  code: "PAYMENT_PROVIDER_CLOSED",
+});
+const providerChecks = [];
+mock.method(platform, "depositOptions", (market) =>
+  Promise.resolve({
+    country: "COD",
+    prefix: "243",
+    currency: market.currency,
+    decimals: 2,
+    providers: [{ provider: "VODACOM_MPESA_COD", name: "Vodacom M-Pesa" }],
+  }),
+);
+mock.method(platform, "checkDeposit", (input) => {
+  providerChecks.push(input);
+  return input.provider === "AIRTEL_COD"
+    ? Promise.reject(CLOSED)
+    : Promise.resolve({ provider: input.provider });
+});
 
 const { getPrisma, disconnectPrisma } = require("../src/lib/database");
 
@@ -66,7 +97,8 @@ const state = {};
 const as = (method, path) =>
   request(app)
     [method](`/api/v1${path}`)
-    .set("Authorization", `Bearer ${state.token}`);
+    .set("Authorization", `Bearer ${state.token}`)
+    .set("X-Turnstile-Token", "ok");
 const sub = (path = "") => `/companies/${state.companyId}/subscription${path}`;
 const binary = (res, done) => {
   const chunks = [];
@@ -186,6 +218,41 @@ describe("subscriptions against a real database", { skip: !hasDb }, () => {
     assert.equal(view.daysLeft, 14);
     assert.deepEqual(view.usage.establishments, { used: 1, limit: 1 });
     assert.deepEqual(view.usage.members, { used: 1, limit: 2 });
+  });
+
+  it("gives each owner one free trial and lists each business's status", async () => {
+    const options = await as("get", "/companies/options");
+    assert.equal(options.status, 200);
+    assert.equal(options.body.data.trialAvailable, false);
+
+    const res = await as("post", "/companies").send({
+      name: `Second shop ${run}`,
+      businessType: "SHOP",
+      country: "CD",
+      city: "Goma",
+      currency: "CDF",
+      timezone: "Africa/Lubumbashi",
+      planKey: plans.basic,
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const second = await as(
+      "get",
+      `/companies/${res.body.data.id}/subscription`,
+    );
+    assert.equal(second.body.data.status, "INCOMPLETE");
+    assert.equal(second.body.data.trialEndsAt, null);
+    assert.ok(second.body.data.graceEndsAt);
+
+    const list = await as("get", "/companies");
+    const byId = new Map(list.body.data.map((c) => [c.id, c]));
+    assert.deepEqual(byId.get(state.companyId).billing, {
+      status: "TRIALING",
+      access: "FULL",
+    });
+    assert.deepEqual(byId.get(res.body.data.id).billing, {
+      status: "INCOMPLETE",
+      access: "FULL",
+    });
   });
 
   it("refuses an unknown plan and a feature the plan lacks", async () => {
@@ -348,7 +415,9 @@ describe("subscriptions against a real database", { skip: !hasDb }, () => {
       assert.equal(pdf.headers["cache-control"], "private, no-store");
       assert.match(
         pdf.headers["content-disposition"],
-        /^attachment; filename="/,
+        which === "invoice"
+          ? /^attachment; filename="Invoice-[A-Z]{8}-\d{4}\.pdf"$/
+          : /^attachment; filename="Receipt-\d{4}-\d{4}-\d{4}\.pdf"$/,
       );
       assert.equal(pdf.body.subarray(0, 5).toString(), "%PDF-");
     }
@@ -433,6 +502,62 @@ describe("subscriptions against a real database", { skip: !hasDb }, () => {
     const list = await as("get", sub("/invoices"));
     assert.equal(list.status, 200);
     assert.equal(list.body.meta.total, 3);
+  });
+
+  it("lists the providers and checks the chosen one before charging", async () => {
+    const options = await as("get", sub("/payment-options"));
+    assert.equal(options.status, 200, JSON.stringify(options.body));
+    assert.equal(options.body.data.currency, "CDF");
+    assert.equal(options.body.data.providers[0].provider, "VODACOM_MPESA_COD");
+
+    const before = deposits.length;
+    const closed = await as("post", sub("/checkout"))
+      .set("Idempotency-Key", `closed-${run}`)
+      .send({ billingCycle: "MONTHLY", phoneNumber, provider: "airtel_cod" });
+    assert.equal(closed.status, 409);
+    assert.equal(closed.body.error.code, "PAYMENT_PROVIDER_CLOSED");
+    assert.equal(deposits.length, before);
+    assert.deepEqual(providerChecks.at(-1), {
+      country: "CD",
+      currency: "CDF",
+      provider: "AIRTEL_COD",
+      amountMinor: providerChecks.at(-1).amountMinor,
+    });
+    // The refused attempt leaves no pending invoice behind.
+    assert.equal(
+      await getPrisma().subscriptionInvoice.count({
+        where: { companyId: state.companyId, status: "PENDING" },
+      }),
+      0,
+    );
+  });
+
+  it("needs Turnstile to pay", async () => {
+    const send = (token) => {
+      const req = request(app)
+        .post(`/api/v1${sub("/checkout")}`)
+        .set("Authorization", `Bearer ${state.token}`)
+        .set("Idempotency-Key", `turnstile-${run}`);
+      if (token) req.set("X-Turnstile-Token", token);
+      return req.send({ billingCycle: "MONTHLY", phoneNumber });
+    };
+    const missing = await send();
+    assert.equal(missing.status, 403);
+    assert.equal(missing.body.error.code, "TURNSTILE_REQUIRED");
+    const wrong = await send("bad");
+    assert.equal(wrong.status, 403);
+    assert.equal(wrong.body.error.code, "TURNSTILE_FAILED");
+    const upgrade = await request(app)
+      .post(`/api/v1${sub("/upgrade")}`)
+      .set("Authorization", `Bearer ${state.token}`)
+      .set("Idempotency-Key", `turnstile-up-${run}`)
+      .send({ planKey: plans.pro, phoneNumber });
+    assert.equal(upgrade.body.error.code, "TURNSTILE_REQUIRED");
+    // The quote and the provider list don't need it.
+    const options = await request(app)
+      .get(`/api/v1${sub("/payment-options")}`)
+      .set("Authorization", `Bearer ${state.token}`);
+    assert.equal(options.status, 200);
   });
 
   it("sends the reminder once per stage", async () => {

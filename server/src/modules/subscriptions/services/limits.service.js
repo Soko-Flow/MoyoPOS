@@ -1,3 +1,4 @@
+const env = require("../../../config/env");
 const { AppError } = require("../../../errors");
 const { resolveLimits } = require("../../plans/plan.limits");
 
@@ -63,6 +64,27 @@ async function ensureFeature(db, companyId, feature) {
   });
 }
 
+/**
+ * How many businesses one account can belong to (`COMPANY_MAX_PER_USER`,
+ * one for now), counting every business, as owner or staff. Used when
+ * creating a business and when joining one. The lock stops two parallel
+ * requests from both passing the count.
+ */
+async function ensureCanJoinCompany(tx, userId) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(4202, hashtext(${userId}))`;
+  const max = env.COMPANY_MAX_PER_USER;
+  const count = await tx.companyMember.count({
+    where: { userId, status: "ACTIVE" },
+  });
+  if (count < max) return;
+  throw new AppError(
+    max === 1
+      ? "This account already belongs to a business. One business per account for now."
+      : `An account can belong to at most ${max} businesses.`,
+    { statusCode: 409, code: "COMPANY_LIMIT", details: { limit: max } },
+  );
+}
+
 async function overLimits(db, companyId, plan) {
   const limits = resolveLimits(plan.limits);
   const used = await usage(db, companyId);
@@ -104,6 +126,7 @@ module.exports = {
   usage,
   ensureCanAdd,
   ensureFeature,
+  ensureCanJoinCompany,
   overLimits,
   ensureFits,
 };

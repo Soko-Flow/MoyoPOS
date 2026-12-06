@@ -13,6 +13,13 @@ import {
 import { can, typeLabel } from "@/components/app/business/business-parts";
 import { TYPE_ICONS } from "@/components/app/business/create-business-form";
 import { PhoneInput } from "@/components/app/business/phone-input";
+import {
+  isPlanError,
+  PlanNotice,
+  planUsage,
+  UpgradeButton,
+  UsageLine,
+} from "@/components/app/business/plan-notice";
 import { errorsFor, messageFor } from "@/components/auth/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -55,6 +62,7 @@ import type {
   Establishment,
   EstablishmentInput,
   EstablishmentUpdate,
+  Subscription,
 } from "@/lib/api";
 import { BUSINESS_TYPES } from "@/lib/business";
 import type { BusinessType } from "@/lib/business";
@@ -69,7 +77,14 @@ const E164 = /^\+[1-9]\d{6,14}$/;
 
 const cleanPhone = (value: string) => value.replace(/[\s().-]/g, "");
 
-export function EstablishmentsSection({ company }: { company: Company }) {
+export function EstablishmentsSection({
+  company,
+  subscription,
+}: {
+  company: Company;
+  /** For the "2 of 3 locations" line; hidden while it loads. */
+  subscription?: Subscription | null;
+}) {
   const manage = can(company, "establishments.manage");
   const [filter, setFilter] = useState<Filter>("all");
   const [nonce, setNonce] = useState(0);
@@ -109,6 +124,14 @@ export function EstablishmentsSection({ company }: { company: Company }) {
       ? all
       : all.filter((item) => item.isActive === (filter === "active"));
 
+  // The plan counts active locations, like the server's limit check.
+  const usage = planUsage(
+    subscription,
+    "establishments",
+    all.filter((item) => item.isActive).length,
+  );
+  const full = usage.full;
+
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -139,7 +162,13 @@ export function EstablishmentsSection({ company }: { company: Company }) {
           >
             <RefreshCwIcon className={cn(loading && "animate-spin")} />
           </Button>
-          {manage ? (
+          {/* At the plan's limit, adding would only fail: offer the upgrade
+              instead (owners), or nothing (the line below says why). */}
+          {manage && full ? (
+            can(company, "billing.manage") ? (
+              <UpgradeButton company={company} />
+            ) : null
+          ) : manage ? (
             <Button size="sm" onClick={() => setEditing("new")}>
               <PlusIcon />
               Add location
@@ -147,6 +176,14 @@ export function EstablishmentsSection({ company }: { company: Company }) {
           ) : null}
         </div>
       </div>
+
+      {data ? (
+        <UsageLine
+          company={company}
+          usage={usage}
+          noun={{ one: "location", many: "locations" }}
+        />
+      ) : null}
 
       {loading && !data ? (
         <div className="flex flex-col gap-3 border bg-card px-4 py-3.5">
@@ -324,6 +361,7 @@ function EstablishmentForm({
     isActive: establishment?.isActive ?? true,
   });
   const [errors, setErrors] = useState<Errors>({});
+  const [planError, setPlanError] = useState<unknown>(null);
   const [pending, setPending] = useState(false);
 
   // Same city and street address as another location: probably the same
@@ -397,10 +435,13 @@ function EstablishmentForm({
       }
       onSaved();
     } catch (err) {
+      setPlanError(isPlanError(err) ? err : null);
       setErrors(
-        isApiError(err, "ESTABLISHMENT_EXISTS")
-          ? { name: messageFor(err) }
-          : errorsFor(err, FIELDS),
+        isPlanError(err)
+          ? {}
+          : isApiError(err, "ESTABLISHMENT_EXISTS")
+            ? { name: messageFor(err) }
+            : errorsFor(err, FIELDS),
       );
       setPending(false);
     }
@@ -537,6 +578,9 @@ function EstablishmentForm({
           ) : null}
 
           {errors.form ? <FieldError>{errors.form}</FieldError> : null}
+          {planError ? (
+            <PlanNotice company={company} error={planError} />
+          ) : null}
         </FieldGroup>
       </DialogBody>
       <DialogFooter>

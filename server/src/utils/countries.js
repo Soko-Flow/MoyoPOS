@@ -51,6 +51,33 @@ const COUNTRY_INFO = Object.freeze({
 });
 const COUNTRIES = Object.freeze(Object.keys(COUNTRY_INFO));
 
+// ISO 3166-1 alpha-3 codes, which pawaPay uses ("COD" for DR Congo).
+const ISO3 = Object.freeze({
+  BJ: "BEN",
+  BF: "BFA",
+  CM: "CMR",
+  CG: "COG",
+  CD: "COD",
+  GA: "GAB",
+  GH: "GHA",
+  CI: "CIV",
+  KE: "KEN",
+  LS: "LSO",
+  LR: "LBR",
+  MW: "MWI",
+  ML: "MLI",
+  MZ: "MOZ",
+  NG: "NGA",
+  RW: "RWA",
+  SN: "SEN",
+  SL: "SLE",
+  SS: "SSD",
+  TZ: "TZA",
+  UG: "UGA",
+  ZM: "ZMB",
+  ZW: "ZWE",
+});
+
 const currenciesFor = (country) => [
   ...(COUNTRY_INFO[country]?.currencies ?? []),
   "USD",
@@ -62,6 +89,7 @@ module.exports = {
   CURRENCIES,
   COUNTRY_INFO,
   COUNTRIES,
+  ISO3,
   currenciesFor,
   timezonesFor,
 };

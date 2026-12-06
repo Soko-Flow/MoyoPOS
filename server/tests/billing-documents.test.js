@@ -288,3 +288,111 @@ describe("billing-document email", () => {
     );
   });
 });
+
+describe("stored billing documents (R2)", () => {
+  const storage = require("../src/lib/storage");
+  const store = require("../src/documents/store");
+  const COMPANY = "11111111-1111-4111-8111-111111111111";
+  const INVOICE = "22222222-2222-4222-8222-222222222222";
+  const key = store.keys.subscription(COMPANY, INVOICE, "invoice");
+  const [doc] = documents.subscriptionDocuments({
+    seller: config.seller(),
+    company,
+    invoice,
+    payment,
+  });
+  const objects = new Map();
+  const configured = mock.method(storage, "isConfigured", () => true);
+  const getObject = mock.method(storage, "getObject", (k) =>
+    Promise.resolve(objects.get(k) ?? null),
+  );
+  const putObject = mock.method(storage, "putObject", ({ key: k, body }) => {
+    if (objects.has(k)) return Promise.resolve({ key: k, created: false });
+    objects.set(k, body);
+    return Promise.resolve({ key: k, created: true });
+  });
+
+  beforeEach(() => {
+    objects.clear();
+    configured.mock.mockImplementation(() => true);
+    getObject.mock.resetCalls();
+    putObject.mock.resetCalls();
+  });
+
+  it("names the keys under the company", () => {
+    assert.equal(
+      key,
+      `companies/${COMPANY}/billing/subscriptions/${INVOICE}/invoice.pdf`,
+    );
+    assert.match(store.keys.receipt(COMPANY, INVOICE), store.KEY);
+    assert.doesNotMatch(`companies/${COMPANY}/logo.png`, store.KEY);
+  });
+
+  it("stores the first copy and serves it afterwards", async () => {
+    const first = await store.storedPdf(doc, key);
+    assert.equal(putObject.mock.callCount(), 1);
+    assert.equal(putObject.mock.calls[0].arguments[0].ifAbsent, true);
+    assert.equal(
+      putObject.mock.calls[0].arguments[0].contentType,
+      "application/pdf",
+    );
+
+    const again = await store.storedPdf(doc, key);
+    assert.equal(putObject.mock.callCount(), 1);
+    assert.ok(again.equals(first));
+  });
+
+  it("serves the copy another process stored first", async () => {
+    const theirs = Buffer.from("%PDF-1.7 theirs");
+    getObject.mock.mockImplementationOnce(() => Promise.resolve(null));
+    objects.set(key, theirs);
+    const pdf = await store.storedPdf(doc, key);
+    assert.ok(pdf.equals(theirs));
+  });
+
+  it("still renders when R2 is down or not set up", async () => {
+    getObject.mock.mockImplementationOnce(() =>
+      Promise.reject(new Error("R2 down")),
+    );
+    const pdf = await store.storedPdf(doc, key);
+    assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+
+    configured.mock.mockImplementation(() => false);
+    await store.storedPdf(doc, key);
+    assert.equal(putObject.mock.callCount(), 0);
+  });
+
+  it("refuses a key outside billing documents", async () => {
+    await assert.rejects(store.storedPdf(doc, `companies/${COMPANY}/x.pdf`));
+  });
+
+  it("attaches the stored copies to the email", async () => {
+    const stored = Buffer.from("%PDF-1.7 stored invoice");
+    objects.set(key, stored);
+    const mail = await renderEmail({
+      template: "billing-document",
+      variables: {
+        name: "Amani",
+        subject: "Your Moyo receipt",
+        intro: ["Thanks."],
+        documents: [doc],
+        storageKeys: [key],
+      },
+    });
+    assert.ok(mail.attachments[0].content.equals(stored));
+
+    await assert.rejects(
+      renderEmail({
+        template: "billing-document",
+        variables: {
+          name: "Amani",
+          subject: "Your Moyo receipt",
+          intro: ["Thanks."],
+          documents: [doc],
+          storageKeys: ["../../etc/passwd"],
+        },
+      }),
+      { name: "UnrecoverableError" },
+    );
+  });
+});

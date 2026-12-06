@@ -118,6 +118,9 @@ const schema = z.object({
     .int()
     .positive()
     .default(100),
+  // How many businesses one account can belong to (as owner or staff).
+  // One for now; several businesses per account come in a later version.
+  COMPANY_MAX_PER_USER: z.coerce.number().int().positive().default(1),
   // The seller block on Moyo's invoices and receipts. Address lines are
   // separated by "|". Documents aren't sent until the name is set.
   BILLING_SELLER_NAME: optionalString,

@@ -59,7 +59,8 @@ exports.create = z.object({
       timezone,
       contactEmail: emptyToUndefined(email.optional()),
       contactPhone: emptyToUndefined(phone.optional()),
-      // Plan key from GET /plans. Without it the first public plan is used.
+      // Plan key from GET /plans. Without it the business has no plan and
+      // the owner picks one next (POST /companies/:id/subscription).
       planKey: z
         .string()
         .trim()

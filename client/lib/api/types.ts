@@ -20,8 +20,7 @@ export type ApiErrorBody = {
 };
 
 export type IpcResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: ApiErrorBody };
+  { ok: true; data: T } | { ok: false; error: ApiErrorBody };
 
 export type MfaMethod = "AUTHENTICATOR_APP" | "EMAIL_OTP" | "RECOVERY_CODE";
 export type AuthState = "unknown" | "signedIn" | "signedOut";
@@ -74,7 +73,8 @@ export type Passkey = {
   lastUsedAt: string | null;
 };
 
-export type TurnstileAction = "register" | "resend-code" | "forgot-password";
+export type TurnstileAction =
+  "register" | "resend-code" | "forgot-password" | "payment";
 
 export type ReauthMethod = "PASSWORD" | "PASSKEY" | MfaMethod;
 
@@ -124,10 +124,7 @@ export type ActivityItem = {
 };
 
 export type NotificationCategory =
-  | "SECURITY"
-  | "ACCOUNT"
-  | "SYSTEM"
-  | "BUSINESS";
+  "SECURITY" | "ACCOUNT" | "SYSTEM" | "BUSINESS";
 export type NotificationChannel = "IN_APP" | "DESKTOP" | "EMAIL";
 export type NotificationPriority = "LOW" | "NORMAL" | "HIGH";
 
@@ -198,6 +195,13 @@ export type CompanySummary = {
   businessType: BusinessType;
   status: CompanyStatus;
   role: string;
+  /** null when the business has no plan yet. */
+  billing: CompanyBilling | null;
+};
+
+export type CompanyBilling = {
+  status: SubscriptionStatus;
+  access: "FULL" | "READ_ONLY";
 };
 
 export type Company = {
@@ -254,7 +258,8 @@ export type CompanyPermission =
   | "stays.charge"
   | "reports.view"
   | "payments.view"
-  | "exports.create";
+  | "exports.create"
+  | "billing.manage";
 
 export type CompanyUpdate = Partial<{
   name: string;
@@ -289,7 +294,6 @@ export type EstablishmentInput = {
   phone?: string;
 };
 
-/** Empty strings clear city, address and phone. */
 export type EstablishmentUpdate = Partial<{
   name: string;
   type: BusinessType;
@@ -309,7 +313,6 @@ export type Member = {
   phone: string | null;
   role: CompanyRole;
   status: "ACTIVE" | "INVITED" | "DISABLED";
-  /** true: every location, including ones added later. */
   allEstablishments: boolean;
   establishments: MemberLocation[];
   hasPin: boolean;
@@ -328,7 +331,6 @@ export type MemberUpdate = Partial<{
 export type InvitationInput = {
   email: string;
   role: CompanyRole;
-  /** Leave `establishmentIds` empty when true. */
   allEstablishments: boolean;
   establishmentIds: string[];
 };
@@ -347,7 +349,6 @@ export type Invitation = {
   createdAt: string;
 };
 
-/** What the invitation page on the website shows. */
 export type InvitationLookup = {
   email: string;
   company: { name: string; businessType: BusinessType; city: string };
@@ -356,7 +357,6 @@ export type InvitationLookup = {
   establishments: string[];
   invitedBy: string | null;
   expiresAt: string;
-  /** NEW: sign up on the page. EXISTING: sign in, then join. */
   account: "NEW" | "EXISTING";
 };
 
@@ -378,4 +378,151 @@ export type AuditLogItem = {
   actor: { id: string; name: string } | null;
   ipAddress: string | null;
   occurredAt: string;
+};
+
+export type PlanCountKey =
+  "establishments" | "members" | "posDevices" | "products" | "customers";
+
+export type PlanFeatureKey =
+  | "orders"
+  | "expenses"
+  | "secondaryCurrencies"
+  | "reportExports"
+  | "suppliersPurchases"
+  | "loyalty"
+  | "hotelReservations"
+  | "stockTransfers"
+  | "customPermissions"
+  | "mobileMoneyIntegration";
+
+export type PlanLimits = Record<PlanCountKey, number | null> &
+  Record<PlanFeatureKey, boolean>;
+
+export type PlanPrice = { amount: number; currency: "USD" };
+
+export type Plan = {
+  key: string;
+  name: string;
+  description: string | null;
+  monthlyPrice: PlanPrice | null;
+  yearlyPrice: PlanPrice | null;
+  trialDays: number;
+  highlighted: boolean;
+  limits: PlanLimits;
+};
+
+export type BillingCycle = "MONTHLY" | "YEARLY";
+
+export type SubscriptionStatus =
+  "TRIALING" | "ACTIVE" | "PAST_DUE" | "READ_ONLY" | "CANCELED" | "INCOMPLETE";
+
+export type LocalAmount = { value: number; currency: string };
+
+export type SubscriptionInvoice = {
+  id: string;
+  kind: "PERIOD" | "UPGRADE";
+  status: "PENDING" | "PAID" | "FAILED";
+  plan: { key: string; name: string } | null;
+  billingCycle: BillingCycle;
+  amountUsd: number;
+  amount: LocalAmount;
+  exchangeRate: string;
+  periodStart: string;
+  periodEnd: string;
+  paidAt: string | null;
+  paymentId: string | null;
+  createdAt: string;
+};
+
+export type Subscription = {
+  id: string;
+  status: SubscriptionStatus;
+  access: "FULL" | "READ_ONLY";
+  plan: Plan;
+  billingCycle: BillingCycle | null;
+  trialEndsAt: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  daysLeft: number | null;
+  graceEndsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  scheduledPlan: Plan | null;
+  usage: Partial<Record<PlanCountKey, { used: number; limit: number | null }>>;
+  pendingInvoice: SubscriptionInvoice | null;
+};
+
+export type SubscriptionQuote = {
+  kind: "PERIOD" | "UPGRADE";
+  plan: Plan;
+  billingCycle: BillingCycle;
+  amountUsd: number;
+  amount: LocalAmount;
+  exchangeRate: string | number;
+  periodStart: string;
+  periodEnd: string;
+};
+
+export type PaymentSummary = {
+  id: string;
+  status: string;
+  provider: string | null;
+  phoneNumber: string | null;
+  failure: { code: string; message: string | null } | null;
+};
+
+export type SubscriptionPayment = {
+  invoice: SubscriptionInvoice;
+  payment: PaymentSummary;
+};
+
+export type CheckoutInput = {
+  planKey?: string;
+  billingCycle: BillingCycle;
+  phoneNumber: string;
+  provider?: string;
+};
+
+export type UpgradeInput = {
+  planKey: string;
+  phoneNumber: string;
+  provider?: string;
+};
+
+export type ProviderStatus = "OPERATIONAL" | "DELAYED" | "CLOSED";
+
+/** pawaPay's help when the PIN prompt doesn't show up (English). */
+export type PromptHelp = {
+  title: string | null;
+  steps: string[];
+  link: string | null;
+};
+
+export type PaymentProvider = {
+  provider: string;
+  name: string;
+  logo: string | null;
+  status: ProviderStatus;
+  /** Major units, e.g. "100" or "0.5"; null when pawaPay sets no limit. */
+  minAmount: string | null;
+  maxAmount: string | null;
+  wholeAmounts: boolean;
+  pinPrompt: "AUTOMATIC" | "MANUAL" | null;
+  help: PromptHelp | null;
+};
+
+/** The mobile money providers a business can pay its subscription with. */
+export type PaymentOptions = {
+  /** ISO alpha-3, as pawaPay uses it (e.g. "COD"). */
+  country: string;
+  /** Dialling code without "+", e.g. "243". */
+  prefix: string | null;
+  currency: string;
+  decimals: number;
+  providers: PaymentProvider[];
+};
+
+export type ProviderPrediction = {
+  /** Digits only, with the country code. */
+  phoneNumber: string;
+  provider: string | null;
 };

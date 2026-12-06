@@ -2,7 +2,12 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import axios from "axios";
-import { API_BASE_URL, HEADERS, REQUEST_TIMEOUT_MS } from "@/lib/api/constants";
+import {
+  API_BASE_URL,
+  BASE_HEADERS,
+  HEADERS,
+  REQUEST_TIMEOUT_MS,
+} from "@/lib/api/constants";
 import { toApiError } from "@/lib/api/errors";
 import type { MfaMethod } from "@/lib/api/types";
 
@@ -42,7 +47,7 @@ const listeners = new Set<() => void>();
 const bare = axios.create({
   baseURL: API_BASE_URL,
   timeout: REQUEST_TIMEOUT_MS,
-  headers: { Accept: "application/json" },
+  headers: BASE_HEADERS,
 });
 
 function setState(next: WebSessionState) {

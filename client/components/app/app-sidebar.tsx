@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChevronRightIcon,
-  PlusIcon,
+  CreditCardIcon,
   SearchIcon,
   SettingsIcon,
   StoreIcon,
@@ -25,7 +25,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -33,6 +32,7 @@ import {
   SidebarMenuSubItem,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { businessHref } from "./business/business-parts";
 import { useBusinesses } from "./businesses";
 import { useQuickSearch } from "./quick-search";
 
@@ -49,6 +49,7 @@ export function AppSidebar() {
   const openSearch = useQuickSearch();
   const inSettings = pathname.startsWith("/app/settings");
   const { businesses } = useBusinesses();
+  const business = businesses?.[0];
 
   return (
     <Sidebar>
@@ -79,30 +80,29 @@ export function AppSidebar() {
           <SidebarGroupLabel>Business</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={
-                    pathname.startsWith("/app/business") &&
-                    pathname !== "/app/business/new"
-                  }
-                  render={<Link href="/app/business/" />}
-                >
-                  <StoreIcon />
-                  <span>Businesses</span>
-                </SidebarMenuButton>
-                {businesses && businesses.length > 0 ? (
-                  <SidebarMenuBadge>{businesses.length}</SidebarMenuBadge>
-                ) : null}
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={pathname === "/app/business/new"}
-                  render={<Link href="/app/business/new/" />}
-                >
-                  <PlusIcon />
-                  <span>New business</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              {/* One business per account for now: link straight to it. */}
+              {business ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname.startsWith("/app/business")}
+                    render={<Link href={businessHref(business.id)} />}
+                  >
+                    <StoreIcon />
+                    <span className="truncate">{business.name}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null}
+              {business?.role === "OWNER" ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname.startsWith("/app/billing")}
+                    render={<Link href="/app/billing/" />}
+                  >
+                    <CreditCardIcon />
+                    <span>Billing</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

@@ -77,7 +77,16 @@ function requireCompany({ permission, allowReadOnly = false } = {}) {
 
     const subscription = effectiveStatus(member.company.subscription);
     const readOnly = isReadOnly(subscription);
-    if (readOnly && !allowReadOnly && !SAFE_METHODS.has(req.method)) {
+    const writing = !allowReadOnly && !SAFE_METHODS.has(req.method);
+    // A business created without a plan stays closed to changes until the
+    // owner picks one (POST …/subscription, which allows read-only).
+    if (!subscription && writing) {
+      throw new AppError("Choose a plan for this business first.", {
+        statusCode: 403,
+        code: "SUBSCRIPTION_REQUIRED",
+      });
+    }
+    if (readOnly && writing) {
       throw new AppError("Your plan has ended. Renew it to make changes.", {
         statusCode: 403,
         code: "SUBSCRIPTION_READ_ONLY",

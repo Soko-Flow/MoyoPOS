@@ -77,6 +77,10 @@ export const can = (company: Company, permission: CompanyPermission) =>
 export const businessHref = (id: string, tab?: string) =>
   `/app/business/view/?id=${encodeURIComponent(id)}${tab ? `&tab=${tab}` : ""}`;
 
+/** The Billing page, opened on one business (or the default one). */
+export const billingHref = (id?: string) =>
+  `/app/billing/${id ? `?id=${encodeURIComponent(id)}` : ""}`;
+
 /** Bordered group of rows, like the account settings pages. */
 export function Section({
   title,

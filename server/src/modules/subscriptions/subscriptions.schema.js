@@ -58,6 +58,16 @@ module.exports = {
       .strict(),
   }),
 
+  predictProvider: z.object({
+    params: companyParams,
+    body: z.object({ phoneNumber: phone }).strict(),
+  }),
+
+  start: z.object({
+    params: companyParams,
+    body: z.object({ planKey }).strict(),
+  }),
+
   changePlan: z.object({
     params: companyParams,
     body: z.object({ planKey }).strict(),
